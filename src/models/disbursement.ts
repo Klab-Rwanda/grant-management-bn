@@ -7,9 +7,9 @@ const disbursementSchema = new Schema(
       ref: "Institution",
       required: true,
     },
-    grantProgram: {
+    grantAward: {
       type: Schema.Types.ObjectId,
-      ref: "GrantProgram",
+      ref: "GrantAward",
       required: true,
     },
     submission: {
@@ -35,7 +35,12 @@ const disbursementSchema = new Schema(
       match: /^[A-Z]{3}$/,
     },
     paymentReference: { type: String, required: true, trim: true },
-    status: { type: String, enum: ["paid"], default: "paid", required: true },
+    status: {
+      type: String,
+      enum: ["paid"],
+      default: "paid",
+      required: true,
+    },
     paymentDate: { type: Date, required: true },
     recordedBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
   },

@@ -1,4 +1,5 @@
 import { model, models, Schema } from "mongoose";
+import { STARTUP_ROLES } from "./roles.js";
 
 const startupMembershipSchema = new Schema(
   {
@@ -8,11 +9,15 @@ const startupMembershipSchema = new Schema(
       required: true,
     },
     user: { type: Schema.Types.ObjectId, ref: "User", required: true },
-    role: {
+    role: { type: String, enum: [...STARTUP_ROLES], required: true },
+    status: {
       type: String,
-      enum: ["founder_ceo", "finance_lead", "operations_lead"],
+      enum: ["active", "suspended"],
+      default: "active",
       required: true,
     },
+    invitedBy: { type: Schema.Types.ObjectId, ref: "User" },
+    joinedAt: { type: Date, default: Date.now },
   },
   { timestamps: true },
 );

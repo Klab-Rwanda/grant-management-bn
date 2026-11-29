@@ -2,9 +2,9 @@ import { model, models, Schema } from "mongoose";
 
 const trancheSchema = new Schema(
   {
-    grantProgram: {
+    grantAward: {
       type: Schema.Types.ObjectId,
-      ref: "GrantProgram",
+      ref: "GrantAward",
       required: true,
     },
     sequence: { type: Number, required: true, min: 1 },
@@ -16,10 +16,16 @@ const trancheSchema = new Schema(
     },
     milestone: { type: String, required: true, trim: true },
     plannedDate: Date,
+    status: {
+      type: String,
+      enum: ["scheduled", "open", "completed", "cancelled"],
+      default: "scheduled",
+      required: true,
+    },
   },
   { timestamps: true },
 );
 
-trancheSchema.index({ grantProgram: 1, sequence: 1 }, { unique: true });
+trancheSchema.index({ grantAward: 1, sequence: 1 }, { unique: true });
 
 export const Tranche = models.Tranche ?? model("Tranche", trancheSchema);

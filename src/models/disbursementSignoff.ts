@@ -19,6 +19,11 @@ const disbursementSignoffSchema = new Schema(
   { timestamps: true },
 );
 
+disbursementSignoffSchema.index(
+  { submission: 1, approver: 1 },
+  { unique: true },
+);
+
 export const DisbursementSignoff =
   models.DisbursementSignoff ??
   model("DisbursementSignoff", disbursementSignoffSchema);

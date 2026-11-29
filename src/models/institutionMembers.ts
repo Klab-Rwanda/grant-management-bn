@@ -1,4 +1,5 @@
 import { model, models, Schema } from "mongoose";
+import { INSTITUTION_ROLES } from "./roles.js";
 
 const institutionMembershipSchema = new Schema(
   {
@@ -8,15 +9,15 @@ const institutionMembershipSchema = new Schema(
       required: true,
     },
     user: { type: Schema.Types.ObjectId, ref: "User", required: true },
-    role: {
+    role: { type: String, enum: [...INSTITUTION_ROLES], required: true },
+    status: {
       type: String,
-      enum: [
-        "grant_program_manager",
-        "financial_reviewer",
-        "committee_approver",
-      ],
+      enum: ["active", "suspended"],
+      default: "active",
       required: true,
     },
+    invitedBy: { type: Schema.Types.ObjectId, ref: "User" },
+    joinedAt: { type: Date, default: Date.now },
   },
   { timestamps: true },
 );

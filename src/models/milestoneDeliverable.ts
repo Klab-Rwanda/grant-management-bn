@@ -3,9 +3,9 @@ import { model, models, Schema } from "mongoose";
 const milestoneDeliverableSchema = new Schema(
   {
     startup: { type: Schema.Types.ObjectId, ref: "Startup", required: true },
-    grantProgram: {
+    grantAward: {
       type: Schema.Types.ObjectId,
-      ref: "GrantProgram",
+      ref: "GrantAward",
       required: true,
     },
     tranche: { type: Schema.Types.ObjectId, ref: "Tranche", required: true },
@@ -14,10 +14,17 @@ const milestoneDeliverableSchema = new Schema(
     evidence: [{ type: Schema.Types.ObjectId, ref: "Evidence" }],
     submittedBy: { type: Schema.Types.ObjectId, ref: "User" },
     submittedAt: Date,
-    status: { type: String, required: true },
+    status: {
+      type: String,
+      enum: ["draft", "submitted", "accepted", "rejected", "changes_requested"],
+      default: "draft",
+      required: true,
+    },
   },
   { timestamps: true },
 );
+
+milestoneDeliverableSchema.index({ grantAward: 1, tranche: 1 });
 
 export const MilestoneDeliverable =
   models.MilestoneDeliverable ??

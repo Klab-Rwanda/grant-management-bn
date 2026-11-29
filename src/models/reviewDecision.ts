@@ -2,9 +2,9 @@ import { model, models, Schema } from "mongoose";
 
 const reviewDecisionSchema = new Schema(
   {
-    grantProgram: {
+    grantAward: {
       type: Schema.Types.ObjectId,
-      ref: "GrantProgram",
+      ref: "GrantAward",
       required: true,
     },
     submission: {
@@ -30,13 +30,15 @@ const reviewDecisionSchema = new Schema(
     },
     decision: {
       type: String,
-      enum: ["approved", "rejected"],
+      enum: ["approved", "rejected", "changes_requested"],
       required: true,
     },
     comment: { type: String, trim: true },
   },
   { timestamps: true },
 );
+
+reviewDecisionSchema.index({ grantAward: 1, submission: 1, createdAt: -1 });
 
 export const ReviewDecision =
   models.ReviewDecision ?? model("ReviewDecision", reviewDecisionSchema);

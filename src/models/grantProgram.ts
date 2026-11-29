@@ -7,12 +7,11 @@ const grantProgramSchema = new Schema(
       ref: "Institution",
       required: true,
     },
-    startup: { type: Schema.Types.ObjectId, ref: "Startup", required: true },
     fund: { type: Schema.Types.ObjectId, ref: "Fund", required: true },
     code: { type: String, required: true, uppercase: true, trim: true },
     name: { type: String, required: true, trim: true },
     description: { type: String, trim: true },
-    awardedAmountMinor: {
+    budgetMinor: {
       type: Number,
       required: true,
       min: 0,
@@ -24,10 +23,12 @@ const grantProgramSchema = new Schema(
       uppercase: true,
       match: /^[A-Z]{3}$/,
     },
+    applicationOpensAt: Date,
+    applicationClosesAt: Date,
     status: {
       type: String,
-      enum: ["active", "closed"],
-      default: "active",
+      enum: ["draft", "open", "closed", "archived"],
+      default: "draft",
       required: true,
     },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },

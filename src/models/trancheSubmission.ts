@@ -2,9 +2,9 @@ import { model, models, Schema } from "mongoose";
 
 const trancheSubmissionSchema = new Schema(
   {
-    grantProgram: {
+    grantAward: {
       type: Schema.Types.ObjectId,
-      ref: "GrantProgram",
+      ref: "GrantAward",
       required: true,
     },
     tranche: { type: Schema.Types.ObjectId, ref: "Tranche", required: true },
@@ -15,12 +15,24 @@ const trancheSubmissionSchema = new Schema(
     ],
     submittedBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
     submittedAt: { type: Date, required: true },
+    status: {
+      type: String,
+      enum: [
+        "submitted",
+        "in_review",
+        "changes_requested",
+        "approved",
+        "rejected",
+      ],
+      default: "submitted",
+      required: true,
+    },
   },
   { timestamps: true },
 );
 
 trancheSubmissionSchema.index(
-  { grantProgram: 1, tranche: 1, version: 1 },
+  { grantAward: 1, tranche: 1, version: 1 },
   { unique: true },
 );
 

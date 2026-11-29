@@ -21,6 +21,12 @@ const fundSchema = new Schema(
       min: 0,
       validate: Number.isSafeInteger,
     },
+    status: {
+      type: String,
+      enum: ["active", "closed"],
+      default: "active",
+      required: true,
+    },
   },
   { timestamps: true },
 );

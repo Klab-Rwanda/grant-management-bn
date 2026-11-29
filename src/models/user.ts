@@ -12,8 +12,16 @@ const userSchema = new Schema(
       maxlength: 254,
     },
     passwordHash: { type: String, required: true, select: false },
-    status: { type: String, required: true },
-    platformRole: { type: String, enum: ["ecosystem_admin"] },
+    status: {
+      type: String,
+      enum: ["active", "suspended"],
+      default: "active",
+      required: true,
+    },
+    platformRole: {
+      type: String,
+      enum: ["ecosystem_admin"],
+    },
   },
   { timestamps: true },
 );

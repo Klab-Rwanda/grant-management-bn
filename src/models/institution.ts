@@ -11,7 +11,12 @@ const institutionSchema = new Schema(
       trim: true,
     },
     country: { type: String, required: true, trim: true },
-    status: { type: String, required: true },
+    status: {
+      type: String,
+      enum: ["active", "suspended", "closed"],
+      default: "active",
+      required: true,
+    },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
   },
   { timestamps: true },

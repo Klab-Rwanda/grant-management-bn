@@ -24,30 +24,37 @@ type LoginInput = {
   password: string;
 };
 
-function createAccessToken(userId: string): string {
+function createAccessToken(
+  userId: string,
+  audience: string = authConfig.audience,
+): string {
   return jwt.sign({}, authConfig.accessTokenSecret, {
     algorithm: "HS256",
     subject: userId,
     expiresIn: authConfig.accessTokenExpiresInSeconds,
     issuer: authConfig.issuer,
-    audience: authConfig.audience,
+    audience,
   });
 }
 
-function createAuthResult(user: {
-  _id: unknown;
-  name: string;
-  email: string;
-}) {
+function createAuthResult(
+  user: {
+    _id: unknown;
+    name: string;
+    email: string;
+  },
+  audience: string = authConfig.audience,
+) {
   return {
     user: {
       id: String(user._id),
       name: user.name,
       email: user.email,
     },
-    accessToken: createAccessToken(String(user._id)),
+    accessToken: createAccessToken(String(user._id), audience),
   };
 }
+
 
 function isDuplicateKeyError(error: unknown): boolean {
   return (
@@ -92,9 +99,34 @@ export async function login(input: LoginInput) {
     ? await bcrypt.compare(input.password, user.passwordHash)
     : false;
 
-  if (!user || user.status !== "active" || !passwordMatches) {
+  if (
+  !user ||
+  user.status !== "active" ||
+  !passwordMatches ||
+  user.platformRole === "ecosystem_admin"
+) {
+  throw new AuthServiceError("Invalid email or password", 401);
+}
+
+  return createAuthResult(user);
+}
+
+export async function loginPlatformAdmin(input: LoginInput) {
+  const email = input.email.trim().toLowerCase();
+
+  const user = await User.findOne({ email }).select("+passwordHash");
+  const passwordMatches = user
+    ? await bcrypt.compare(input.password, user.passwordHash)
+    : false;
+
+  if (
+    !user ||
+    user.status !== "active" ||
+    user.platformRole !== "ecosystem_admin" ||
+    !passwordMatches
+  ) {
     throw new AuthServiceError("Invalid email or password", 401);
   }
 
-  return createAuthResult(user);
+  return createAuthResult(user, authConfig.platformAdminAudience);
 }

@@ -2,9 +2,10 @@ import type { NextFunction, RequestHandler, Response } from "express";
 import { User } from "../models/user";
 import {
   AuthServiceError,
-  login as loginUser,
+  login as loginUser,loginPlatformAdmin as loginPlatformAdminUser,
   register as registerUser,
 } from "../services/authenticate.service";
+
 
 
 
@@ -101,6 +102,32 @@ export const login: RequestHandler = async (req, res, next) => {
 
   try {
     const result = await loginUser({
+      email: body.email,
+      password: body.password,
+    });
+
+    res.json(result);
+  } catch (error) {
+    handleAuthError(error, res, next);
+  }
+};
+
+export const platformAdminLogin: RequestHandler = async (req, res, next) => {
+  const body: unknown = req.body;
+
+  if (
+    !isObject(body) ||
+    typeof body.email !== "string" ||
+    !emailPattern.test(body.email) ||
+    typeof body.password !== "string" ||
+    !body.password
+  ) {
+    res.status(400).json({ error: "Please provide a valid email and password" });
+    return;
+  }
+
+  try {
+    const result = await loginPlatformAdminUser({
       email: body.email,
       password: body.password,
     });

@@ -1,4 +1,4 @@
-import express from "express";
+import express, { type ErrorRequestHandler } from "express";
 import swaggerUi from "swagger-ui-express";
 import { swaggerSpec } from "./config/swagger";
 import invitationRoutes from "./routes/invitation.routes";
@@ -23,5 +23,27 @@ app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.get("/", (_req, res) => {
   res.send("GrantManagement API is running");
 });
+
+const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
+  if (
+    err instanceof SyntaxError &&
+    "status" in err &&
+    err.status === 400 &&
+    "body" in err
+  ) {
+    res.status(400).json({ error: "Invalid JSON in request body" });
+    return;
+  }
+
+  if (res.headersSent) {
+    next(err);
+    return;
+  }
+
+  console.error(err);
+  res.status(500).json({ error: "Internal server error" });
+};
+
+app.use(errorHandler);
 
 export default app;

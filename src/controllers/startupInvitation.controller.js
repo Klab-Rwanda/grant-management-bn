@@ -1,0 +1,72 @@
+import { acceptStartupInvitation, createStartupInvitation, InvitationServiceError, } from "../services/startupInvitation.service";
+function isObject(value) {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function sendError(error, res, next) {
+    if (error instanceof InvitationServiceError) {
+        res.status(error.statusCode).json({ error: error.message });
+        return;
+    }
+    next(error);
+}
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const createInvitation = async (req, res, next) => {
+    const userId = req.auth?.userId;
+    const startupId = req.params.startupId;
+    const body = req.body;
+    if (!userId) {
+        res.status(401).json({ error: "Authentication required" });
+        return;
+    }
+    if (typeof startupId !== "string" || !startupId) {
+        res.status(400).json({ error: "Invalid startup ID" });
+        return;
+    }
+    if (!isObject(body) ||
+        typeof body.email !== "string" ||
+        !emailPattern.test(body.email) ||
+        typeof body.role !== "string" ||
+        !["finance_lead", "operations_lead"].includes(body.role)) {
+        res.status(400).json({ error: "Provide a valid email and startup role" });
+        return;
+    }
+    try {
+        const invitation = await createStartupInvitation({
+            startupId,
+            invitedBy: userId,
+            email: body.email,
+            role: body.role,
+        });
+        res.status(201).json({
+            id: invitation.id,
+            email: invitation.email,
+            role: invitation.role,
+            expiresAt: invitation.expiresAt,
+            ...(process.env.NODE_ENV === "production"
+                ? {}
+                : { inviteToken: invitation.inviteToken }),
+        });
+    }
+    catch (error) {
+        sendError(error, res, next);
+    }
+};
+export const acceptInvitation = async (req, res, next) => {
+    const userId = req.auth?.userId;
+    const body = req.body;
+    if (!userId) {
+        res.status(401).json({ error: "Authentication required" });
+        return;
+    }
+    if (!isObject(body) || typeof body.inviteToken !== "string") {
+        res.status(400).json({ error: "Provide an invitation token" });
+        return;
+    }
+    try {
+        const result = await acceptStartupInvitation(userId, body.inviteToken);
+        res.json({ message: "Invitation accepted", ...result });
+    }
+    catch (error) {
+        sendError(error, res, next);
+    }
+};

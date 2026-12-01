@@ -22,10 +22,16 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const createInvitation: RequestHandler = async (req, res, next) => {
   const userId = req.auth?.userId;
+  const startupId = req.params.startupId;
   const body: unknown = req.body;
 
   if (!userId) {
     res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+
+  if (typeof startupId !== "string" || !startupId) {
+    res.status(400).json({ error: "Invalid startup ID" });
     return;
   }
 
@@ -42,7 +48,7 @@ export const createInvitation: RequestHandler = async (req, res, next) => {
 
   try {
     const invitation = await createStartupInvitation({
-      startupId: req.params.startupId,
+      startupId,
       invitedBy: userId,
       email: body.email,
       role: body.role,

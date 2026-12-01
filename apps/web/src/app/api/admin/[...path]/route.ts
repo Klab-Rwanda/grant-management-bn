@@ -18,12 +18,15 @@ async function proxy(request: Request, context: RouteContext): Promise<Response>
       /^memberships\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/status$/i.test(
         route,
       ));
-  const isReadRoute = ['audit-events', 'analytics', 'integrations/bank-statement-imports'].includes(
-    route,
-  );
+  const isReadRoute = [
+    'audit-events',
+    'audit-events/verify',
+    'analytics',
+    'integrations/bank-statement-imports',
+  ].includes(route);
   const allowed =
     (request.method === 'GET' && (isWorkspaceRoute || isMembershipRoute || isReadRoute)) ||
-    (request.method === 'POST' && route === 'workspaces') ||
+    (request.method === 'POST' && (route === 'workspaces' || route === 'platform-invitations')) ||
     (request.method === 'PATCH' && (isWorkspaceRoute || isMembershipRoute));
   if (!allowed) return NextResponse.json({ message: 'Not found' }, { status: 404 });
 

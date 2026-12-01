@@ -7,7 +7,12 @@
     "rootDir": "./src",
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
-    "sourceMap": true
+    "sourceMap": true,
+    "baseUrl": ".",
+    "paths": {
+      "@nestjs/common": ["./node_modules/@nestjs/common"],
+      "@nestjs/common/*": ["./node_modules/@nestjs/common/*"]
+    }
   },
   "include": ["src/**/*.ts"],
   "exclude": ["src/**/*.spec.ts", "test"]

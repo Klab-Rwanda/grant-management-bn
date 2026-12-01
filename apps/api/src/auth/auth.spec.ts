@@ -182,22 +182,22 @@ describe('Documented endpoint role boundaries', () => {
   it('grants shared grant reads to the documented startup and institution roles', () => {
     const sharedReadRoles = ['PM', 'REV', 'APR', 'FDR', 'FIN', 'OPS'];
 
+    expect(Reflect.getMetadata(ROLES_KEY, GrantController.prototype.listGrants)).toEqual(
+      sharedReadRoles,
+    );
     expect(Reflect.getMetadata(ROLES_KEY, GrantController.prototype.getGrant)).toEqual(
       sharedReadRoles,
     );
-    expect(Reflect.getMetadata(ROLES_KEY, GrantController.prototype.listMilestones)).toEqual(
-      sharedReadRoles,
-    );
-    expect(Reflect.getMetadata(ROLES_KEY, GrantController.prototype.listBudgets)).toEqual(
+    expect(Reflect.getMetadata(ROLES_KEY, GrantController.prototype.getSubmission)).toEqual(
       sharedReadRoles,
     );
   });
 
   it('keeps grant configuration writes with the institution program manager', () => {
-    expect(Reflect.getMetadata(ROLES_KEY, GrantController.prototype.createGrant)).toEqual(['PM']);
+    expect(Reflect.getMetadata(ROLES_KEY, GrantController.prototype.createProgram)).toEqual(['PM']);
+    expect(Reflect.getMetadata(ROLES_KEY, GrantController.prototype.createAward)).toEqual(['PM']);
     expect(Reflect.getMetadata(ROLES_KEY, GrantController.prototype.createMilestone)).toEqual([
       'PM',
     ]);
-    expect(Reflect.getMetadata(ROLES_KEY, GrantController.prototype.createBudget)).toEqual(['PM']);
   });
 });

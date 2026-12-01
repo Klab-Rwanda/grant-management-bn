@@ -17,7 +17,7 @@ import type { AuthUserContext } from '@grant-ledger/shared';
 import { AuthGuard } from '../auth/auth.guard';
 import { AuthorizationGuard } from '../auth/authorization.guard';
 import { CurrentUser, Roles } from '../auth/auth.decorators';
-import {
+import type {
   CreateAllocationInput,
   CreateAwardInput,
   CreateProgramInput,
@@ -25,7 +25,7 @@ import {
   ReviewSubmissionInput,
 } from './grant.service';
 import { GrantService } from './grant.service';
-import { UploadedEvidenceFile } from './evidence-vault.service';
+import type { UploadedEvidenceFile } from './evidence-vault.service';
 
 @ApiTags('Grant Lifecycle')
 @ApiBearerAuth()

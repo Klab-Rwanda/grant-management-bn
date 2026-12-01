@@ -2,6 +2,7 @@ import type { OrgStatus } from '@grant-ledger/shared';
 import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '../auth/auth.guard';
+import { AuthService } from '../auth/auth.service';
 import { AuthorizationGuard } from '../auth/authorization.guard';
 import { CurrentUser, Roles } from '../auth/auth.decorators';
 import type { AuthUserContext } from '@grant-ledger/shared';
@@ -14,7 +15,10 @@ import type { CreateWorkspaceInput } from './platform-admin.service';
 @Roles('ADM')
 @Controller('admin')
 export class PlatformAdminController {
-  constructor(private readonly platformAdmin: PlatformAdminService) {}
+  constructor(
+    private readonly platformAdmin: PlatformAdminService,
+    private readonly authService: AuthService,
+  ) {}
 
   @Get('workspaces')
   @ApiOperation({ summary: 'List startup and institution workspaces' })
@@ -113,6 +117,31 @@ export class PlatformAdminController {
   ) {
     const limit = rawLimit === undefined ? undefined : Number(rawLimit);
     return this.platformAdmin.listAuditEvents(actor, { workspaceId, action, before, limit });
+  }
+
+  @Get('audit-events/verify')
+  @ApiOperation({ summary: 'Verify cryptographic SHA-256 audit hash chain for a workspace' })
+  @ApiQuery({ name: 'workspace_id', required: true, format: 'uuid' })
+  verifyAuditChain(
+    @CurrentUser() actor: AuthUserContext,
+    @Query('workspace_id') workspaceId: string,
+  ) {
+    return this.platformAdmin.verifyAuditChain(actor, workspaceId);
+  }
+
+  @Post('platform-invitations')
+  @ApiOperation({ summary: 'Invite a co-administrator to the platform workspace' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['email'],
+      properties: {
+        email: { type: 'string', format: 'email' },
+      },
+    },
+  })
+  invitePlatformAdmin(@CurrentUser() actor: AuthUserContext, @Body('email') email: string) {
+    return this.authService.createInvitation(actor, { email, role: 'ADM' });
   }
 
   @Get('analytics')

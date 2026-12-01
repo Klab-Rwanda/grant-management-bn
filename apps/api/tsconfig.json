@@ -5,7 +5,12 @@
     "moduleResolution": "Bundler",
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
-    "noEmit": true
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@nestjs/common": ["./node_modules/@nestjs/common"],
+      "@nestjs/common/*": ["./node_modules/@nestjs/common/*"]
+    }
   },
   "include": ["src/**/*.ts", "test/**/*.ts"]
 }

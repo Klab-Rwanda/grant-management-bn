@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { randomBytes, createHash } from 'node:crypto';
 import { AuditLogService } from '../audit/audit.service';
+import { AuditVerifierService } from '../audit/audit-verifier.service';
 import { EnvService } from '../config/env';
 import { TenantContextService } from '../database/tenant-context.service';
 import { AuthMailerService } from '../auth/auth-mailer.service';
@@ -29,6 +30,7 @@ export class PlatformAdminService {
   constructor(
     private readonly tenantContext: TenantContextService,
     private readonly auditLog: AuditLogService,
+    private readonly auditVerifier: AuditVerifierService,
     private readonly mailer: AuthMailerService,
     private readonly env: EnvService,
     private readonly stateMachine: StateMachineService,
@@ -339,6 +341,29 @@ export class PlatformAdminService {
       if (filters.action) query = query.where('audit_logs.action', '=', filters.action);
       if (filters.before) query = query.where('audit_logs.created_at', '<', filters.before);
       return query.execute();
+    });
+  }
+
+  async verifyAuditChain(actor: AuthUserContext, workspaceId: string) {
+    this.assertPlatformAdmin(actor);
+    this.assertUuid(workspaceId);
+    return this.tenantContext.withPlatformContext(actor, async (tx) => {
+      const workspace = await tx
+        .selectFrom('organizations')
+        .select(['id', 'legal_name', 'org_type'])
+        .where('id', '=', workspaceId)
+        .executeTakeFirst();
+      if (!workspace) {
+        throw new NotFoundException('Workspace not found');
+      }
+
+      const verification = await this.auditVerifier.verifyTenantChain(tx, workspaceId);
+      return {
+        workspace_id: workspace.id,
+        legal_name: workspace.legal_name,
+        org_type: workspace.org_type,
+        ...verification,
+      };
     });
   }
 

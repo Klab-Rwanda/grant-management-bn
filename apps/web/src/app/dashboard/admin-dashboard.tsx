@@ -1,61 +1,16 @@
-import type { AuthUserContext, HealthCheckResponse } from '@grant-ledger/shared';
-import { getApiBaseUrl, isRecord } from '../../lib/auth-session';
+import type { AuthUserContext } from '@grant-ledger/shared';
 import AdminConsole from './admin-console';
 
-type HealthResult =
-  { available: true; health: HealthCheckResponse } | { available: false; message: string };
-
-function isHealthCheckResponse(value: unknown): value is HealthCheckResponse {
-  return (
-    isRecord(value) &&
-    (value.status === 'ok' || value.status === 'degraded') &&
-    typeof value.service === 'string' &&
-    typeof value.timestamp === 'string' &&
-    isRecord(value.checks) &&
-    (value.checks.postgres === 'up' || value.checks.postgres === 'down')
-  );
-}
-
-async function getPlatformHealth(): Promise<HealthResult> {
-  let response: Response;
-  try {
-    response = await fetch(`${getApiBaseUrl()}/health`, { cache: 'no-store' });
-  } catch {
-    return {
-      available: false,
-      message: 'Could not reach the API health endpoint. Check the API service and refresh.',
-    };
-  }
-
-  let payload: unknown;
-  try {
-    payload = await response.json();
-  } catch {
-    return {
-      available: false,
-      message: 'The API returned an unreadable health response.',
-    };
-  }
-
-  if (!isHealthCheckResponse(payload)) {
-    return {
-      available: false,
-      message: 'The API returned an unexpected health response.',
-    };
-  }
-
-  return { available: true, health: payload };
-}
+const adminSections = [
+  ['Overview', '#overview'],
+  ['Workspaces', '#workspaces'],
+  ['Users & access', '#access'],
+  ['Audit & integrity', '#audit'],
+  ['Portfolio analytics', '#analytics'],
+  ['Integrations', '#integrations'],
+] as const;
 
 export default async function AdminDashboard({ user }: { user: AuthUserContext }) {
-  const result = await getPlatformHealth();
-  const apiStatus = !result.available
-    ? 'Unavailable'
-    : result.health.status === 'ok'
-      ? 'Operational'
-      : 'Degraded';
-  const databaseStatus = result.available ? result.health.checks.postgres : 'Unknown';
-
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white">
@@ -95,91 +50,32 @@ export default async function AdminDashboard({ user }: { user: AuthUserContext }
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-violet-700">
               Platform administration
             </p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">System overview</h1>
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Ecosystem governance</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-              Monitor platform availability and see which administration capabilities are ready.
+              Provision startup and institution workspaces, govern access, verify audit trails, and
+              review ecosystem-wide counts without accessing private tenant ledgers.
             </p>
           </div>
           <p className="rounded-lg border border-violet-100 bg-violet-50 px-3 py-2 text-xs font-medium text-violet-900">
-            Platform-wide access · Sensitive actions should be audited
+            Metadata-only governance · Zero access to private ledgers
           </p>
         </div>
 
-        <section aria-label="Platform health" className="mt-8">
-          <div className="mb-3">
-            <h2 className="text-lg font-semibold">System health</h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Live readiness check from the API; no sample status is shown.
-            </p>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-              <p className="text-sm font-medium text-slate-600">Grant Ledger API</p>
-              <p
-                className={`mt-2 text-2xl font-semibold ${
-                  apiStatus === 'Operational' ? 'text-emerald-700' : 'text-amber-700'
-                }`}
-              >
-                {apiStatus}
-              </p>
-              {result.available ? (
-                <p className="mt-2 text-xs text-slate-500">
-                  Service: {result.health.service} · Checked: {result.health.timestamp}
-                </p>
-              ) : (
-                <p className="mt-2 text-sm text-slate-600">{result.message}</p>
-              )}
-            </article>
-            <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-              <p className="text-sm font-medium text-slate-600">PostgreSQL</p>
-              <p
-                className={`mt-2 text-2xl font-semibold ${
-                  databaseStatus === 'up' ? 'text-emerald-700' : 'text-amber-700'
-                }`}
-              >
-                {databaseStatus === 'up'
-                  ? 'Connected'
-                  : databaseStatus === 'down'
-                    ? 'Unavailable'
-                    : 'Unknown'}
-              </p>
-              <p className="mt-2 text-sm text-slate-600">
-                {result.available
-                  ? 'Database readiness reported by the API.'
-                  : 'Database status is unavailable until the API health check responds.'}
-              </p>
-            </article>
-          </div>
-        </section>
+        <nav aria-label="Platform administration sections" className="mt-6 flex flex-wrap gap-2">
+          {adminSections.map(([label, href]) => (
+            <a
+              key={href}
+              href={href}
+              className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
 
-        <section aria-labelledby="admin-capabilities" className="mt-10">
-          <div className="mb-3">
-            <h2 id="admin-capabilities" className="text-lg font-semibold">
-              Platform administration
-            </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Workspace, access, audit, analytics, and integration operations backed by live APIs.
-            </p>
-          </div>
-          <nav aria-label="Platform administration sections" className="mb-6 flex flex-wrap gap-2">
-            {[
-              ['Workspaces', '#workspaces'],
-              ['Users & access', '#access'],
-              ['Audit events', '#audit'],
-              ['Portfolio analytics', '#analytics'],
-              ['Integrations', '#integrations'],
-            ].map(([label, href]) => (
-              <a
-                key={href}
-                href={href}
-                className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-              >
-                {label}
-              </a>
-            ))}
-          </nav>
+        <div className="mt-8">
           <AdminConsole />
-        </section>
+        </div>
       </div>
     </main>
   );

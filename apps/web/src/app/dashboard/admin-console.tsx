@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 
 interface Workspace {
@@ -46,6 +46,16 @@ interface AuditEvent {
   entity_id: string | null;
   created_at: string;
   legal_name: string;
+}
+
+interface AuditVerificationResult {
+  workspace_id: string;
+  legal_name: string;
+  org_type: string;
+  valid: boolean;
+  checkedCount: number;
+  brokenAtSeqNo?: number;
+  reason?: string;
 }
 
 interface StatementImport {
@@ -112,9 +122,23 @@ export default function AdminConsole() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const [workspaceQuery, setWorkspaceQuery] = useState('');
+  const [workspaceTypeFilter, setWorkspaceTypeFilter] = useState('');
+  const [workspaceStatusFilter, setWorkspaceStatusFilter] = useState('');
+
+  const [memberWorkspaceFilter, setMemberWorkspaceFilter] = useState('');
+  const [memberStatusFilter, setMemberStatusFilter] = useState('');
+  const [platformInviteEmail, setPlatformInviteEmail] = useState('');
+
   const [auditAction, setAuditAction] = useState('');
   const [auditWorkspace, setAuditWorkspace] = useState('');
   const [auditSubmitted, setAuditSubmitted] = useState({ action: '', workspace: '' });
+  const [verifyWorkspaceId, setVerifyWorkspaceId] = useState('');
+  const [verifyingChain, setVerifyingChain] = useState(false);
+  const [verificationResult, setVerificationResult] = useState<AuditVerificationResult | null>(
+    null,
+  );
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -192,6 +216,22 @@ export default function AdminConsole() {
     if (created) formElement.reset();
   }
 
+  async function invitePlatformAdmin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const email = platformInviteEmail.trim();
+    if (!email) return;
+    const invited = await runAction(
+      () =>
+        requestJson('/api/admin/platform-invitations', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email }),
+        }),
+      `Platform administrator invitation sent to ${email}.`,
+    );
+    if (invited) setPlatformInviteEmail('');
+  }
+
   async function applyAuditFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAuditSubmitted({ action: auditAction, workspace: auditWorkspace });
@@ -205,6 +245,55 @@ export default function AdminConsole() {
       setError(cause instanceof Error ? cause.message : 'Could not search audit events.');
     }
   }
+
+  async function verifyAuditChain(workspaceId: string) {
+    if (!workspaceId) return;
+    setVerifyingChain(true);
+    setError(null);
+    setVerificationResult(null);
+    try {
+      const params = new URLSearchParams({ workspace_id: workspaceId });
+      const result = await requestJson<AuditVerificationResult>(
+        `/api/admin/audit-events/verify?${params}`,
+      );
+      setVerificationResult(result);
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : 'Could not verify the workspace audit hash chain.',
+      );
+    } finally {
+      setVerifyingChain(false);
+    }
+  }
+
+  const filteredWorkspaces = useMemo(() => {
+    const query = workspaceQuery.trim().toLowerCase();
+    return data.workspaces.filter((workspace) => {
+      if (workspaceTypeFilter && workspace.org_type !== workspaceTypeFilter) return false;
+      if (workspaceStatusFilter && workspace.status !== workspaceStatusFilter) return false;
+      if (query && !workspace.legal_name.toLowerCase().includes(query)) return false;
+      return true;
+    });
+  }, [data.workspaces, workspaceQuery, workspaceTypeFilter, workspaceStatusFilter]);
+
+  const filteredMemberships = useMemo(
+    () =>
+      data.memberships.filter((member) => {
+        if (memberWorkspaceFilter && member.tenant_id !== memberWorkspaceFilter) return false;
+        if (memberStatusFilter && member.status !== memberStatusFilter) return false;
+        return true;
+      }),
+    [data.memberships, memberWorkspaceFilter, memberStatusFilter],
+  );
+
+  const pendingInvitationsCount = useMemo(
+    () => data.invitations.filter((inv) => !inv.accepted_at).length,
+    [data.invitations],
+  );
+  const activeMembershipsCount = useMemo(
+    () => data.memberships.filter((member) => member.status === 'ACTIVE').length,
+    [data.memberships],
+  );
 
   return (
     <div className="space-y-8">
@@ -225,6 +314,63 @@ export default function AdminConsole() {
         </p>
       )}
       {loading && <p className="text-sm text-slate-500">Loading live administration data…</p>}
+
+      <section id="overview" aria-labelledby="overview-heading" className="scroll-mt-6">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="overview-heading" className="text-lg font-semibold">
+              Governance overview
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Live ecosystem counts across tenants, memberships, grants, and audit metadata.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Refresh data
+          </button>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-sm font-medium text-slate-600">Provisioned workspaces</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums">
+              {data.analytics?.workspace_count ?? data.workspaces.length}
+            </p>
+            <p className="mt-2 text-xs text-slate-500">
+              {data.analytics?.workspaces_by_type.STARTUP ?? 0} startup ·{' '}
+              {data.analytics?.workspaces_by_type.INSTITUTION ?? 0} institution
+            </p>
+          </article>
+          <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-sm font-medium text-slate-600">Active memberships</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums">{activeMembershipsCount}</p>
+            <p className="mt-2 text-xs text-slate-500">
+              {pendingInvitationsCount} pending invitation{pendingInvitationsCount === 1 ? '' : 's'}
+            </p>
+          </article>
+          <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-sm font-medium text-slate-600">Tracked grants</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums">
+              {data.analytics?.grant_count ?? 0}
+            </p>
+            <p className="mt-2 text-xs text-slate-500">
+              {data.analytics?.grants_by_status.ACTIVE ?? 0} active ·{' '}
+              {data.analytics?.grants_by_status.COMPLETED ?? 0} completed
+            </p>
+          </article>
+          <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-sm font-medium text-slate-600">Audit &amp; imports</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums">{data.auditEvents.length}</p>
+            <p className="mt-2 text-xs text-slate-500">
+              Recent events · {data.imports.length} statement import
+              {data.imports.length === 1 ? '' : 's'}
+            </p>
+          </article>
+        </div>
+      </section>
 
       <section id="workspaces" aria-labelledby="workspaces-heading" className="scroll-mt-6">
         <div className="mb-4">
@@ -321,8 +467,35 @@ export default function AdminConsole() {
           </div>
         </form>
 
-        <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-          <table className="w-full min-w-[760px] text-left text-sm">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <input
+            value={workspaceQuery}
+            onChange={(event) => setWorkspaceQuery(event.target.value)}
+            placeholder="Filter workspaces by name"
+            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
+          />
+          <select
+            value={workspaceTypeFilter}
+            onChange={(event) => setWorkspaceTypeFilter(event.target.value)}
+            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
+          >
+            <option value="">All types</option>
+            <option value="STARTUP">Startup</option>
+            <option value="INSTITUTION">Institution</option>
+          </select>
+          <select
+            value={workspaceStatusFilter}
+            onChange={(event) => setWorkspaceStatusFilter(event.target.value)}
+            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
+          >
+            <option value="">All statuses</option>
+            <option value="ACTIVE">Active</option>
+            <option value="SUSPENDED">Suspended</option>
+          </select>
+        </div>
+
+        <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+          <table className="w-full min-w-[780px] text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
                 <th className="px-4 py-3">Workspace</th>
@@ -330,11 +503,11 @@ export default function AdminConsole() {
                 <th className="px-4 py-3">Country / currency</th>
                 <th className="px-4 py-3">Members</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Action</th>
+                <th className="px-4 py-3">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {data.workspaces.map((workspace) => (
+              {filteredWorkspaces.map((workspace) => (
                 <tr key={workspace.id}>
                   <td className="px-4 py-3 font-medium">{workspace.legal_name}</td>
                   <td className="px-4 py-3">{workspace.org_type}</td>
@@ -346,32 +519,51 @@ export default function AdminConsole() {
                   </td>
                   <td className="px-4 py-3">{workspace.status}</td>
                   <td className="px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void runAction(
-                          () =>
-                            requestJson(`/api/admin/workspaces/${workspace.id}/status`, {
-                              method: 'PATCH',
-                              headers: { 'content-type': 'application/json' },
-                              body: JSON.stringify({
-                                status: workspace.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE',
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void runAction(
+                            () =>
+                              requestJson(`/api/admin/workspaces/${workspace.id}/status`, {
+                                method: 'PATCH',
+                                headers: { 'content-type': 'application/json' },
+                                body: JSON.stringify({
+                                  status: workspace.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE',
+                                }),
                               }),
-                            }),
-                          `Workspace ${workspace.status === 'ACTIVE' ? 'suspended' : 'reactivated'}.`,
-                        )
-                      }
-                      className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
-                    >
-                      {workspace.status === 'ACTIVE' ? 'Suspend' : 'Reactivate'}
-                    </button>
+                            `Workspace ${workspace.status === 'ACTIVE' ? 'suspended' : 'reactivated'}.`,
+                          )
+                        }
+                        className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
+                      >
+                        {workspace.status === 'ACTIVE' ? 'Suspend' : 'Reactivate'}
+                      </button>
+                      <a
+                        href="#access"
+                        onClick={() => setMemberWorkspaceFilter(workspace.id)}
+                        className="rounded border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        Members
+                      </a>
+                      <a
+                        href="#audit"
+                        onClick={() => {
+                          setAuditWorkspace(workspace.id);
+                          setVerifyWorkspaceId(workspace.id);
+                        }}
+                        className="rounded border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        Verify audit
+                      </a>
+                    </div>
                   </td>
                 </tr>
               ))}
-              {!loading && data.workspaces.length === 0 && (
+              {!loading && filteredWorkspaces.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-4 py-6 text-center text-slate-500">
-                    No workspaces found.
+                    No workspaces match the current filters.
                   </td>
                 </tr>
               )}
@@ -381,14 +573,62 @@ export default function AdminConsole() {
       </section>
 
       <section id="access" aria-labelledby="access-heading" className="scroll-mt-6">
-        <div className="mb-4">
-          <h2 id="access-heading" className="text-xl font-semibold">
-            Users and access
-          </h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Suspend or reactivate workspace memberships. Global user accounts are not modified.
-          </p>
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 id="access-heading" className="text-xl font-semibold">
+              Users and access
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Suspend or reactivate workspace memberships, or invite another platform administrator.
+            </p>
+          </div>
+          <form
+            onSubmit={(event) => void invitePlatformAdmin(event)}
+            className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm"
+          >
+            <input
+              type="email"
+              required
+              maxLength={254}
+              value={platformInviteEmail}
+              onChange={(event) => setPlatformInviteEmail(event.target.value)}
+              placeholder="Invite co-admin (ADM email)"
+              className="w-56 rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+            />
+            <button
+              type="submit"
+              className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700"
+            >
+              Invite ADM
+            </button>
+          </form>
         </div>
+
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <select
+            value={memberWorkspaceFilter}
+            onChange={(event) => setMemberWorkspaceFilter(event.target.value)}
+            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
+          >
+            <option value="">All workspaces</option>
+            {data.workspaces.map((workspace) => (
+              <option key={workspace.id} value={workspace.id}>
+                {workspace.legal_name}
+              </option>
+            ))}
+          </select>
+          <select
+            value={memberStatusFilter}
+            onChange={(event) => setMemberStatusFilter(event.target.value)}
+            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
+          >
+            <option value="">All statuses</option>
+            <option value="ACTIVE">Active</option>
+            <option value="INVITED">Invited</option>
+            <option value="SUSPENDED">Suspended</option>
+          </select>
+        </div>
+
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full min-w-[850px] text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
@@ -401,7 +641,7 @@ export default function AdminConsole() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {data.memberships.map((member) => (
+              {filteredMemberships.map((member) => (
                 <tr key={member.id}>
                   <td className="px-4 py-3">
                     <span className="block font-medium">{member.full_name}</span>
@@ -436,10 +676,10 @@ export default function AdminConsole() {
                   </td>
                 </tr>
               ))}
-              {!loading && data.memberships.length === 0 && (
+              {!loading && filteredMemberships.length === 0 && (
                 <tr>
                   <td colSpan={5} className="px-4 py-6 text-center text-slate-500">
-                    No workspace memberships found.
+                    No workspace memberships match the current filters.
                   </td>
                 </tr>
               )}
@@ -466,13 +706,53 @@ export default function AdminConsole() {
       <section id="audit" aria-labelledby="audit-heading" className="scroll-mt-6">
         <div className="mb-4">
           <h2 id="audit-heading" className="text-xl font-semibold">
-            Audit event review
+            Audit trail &amp; cryptographic verification
           </h2>
           <p className="mt-1 text-sm text-slate-600">
-            Platform-wide event metadata only. Before/after state and private tenant data are
-            excluded.
+            Platform-wide event metadata and SHA-256 hash-chain verification. Before/after state and
+            private tenant data remain excluded.
           </p>
         </div>
+
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Workspace for audit hash-chain verification"
+              value={verifyWorkspaceId}
+              onChange={(event) => setVerifyWorkspaceId(event.target.value)}
+              className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="">Select workspace to verify…</option>
+              {data.workspaces.map((workspace) => (
+                <option key={workspace.id} value={workspace.id}>
+                  {workspace.legal_name} ({workspace.org_type})
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={!verifyWorkspaceId || verifyingChain}
+              onClick={() => void verifyAuditChain(verifyWorkspaceId)}
+              className="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {verifyingChain ? 'Verifying chain…' : 'Verify SHA-256 chain'}
+            </button>
+          </div>
+          {verificationResult && (
+            <p
+              className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
+                verificationResult.valid
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : 'border-red-200 bg-red-50 text-red-800'
+              }`}
+            >
+              {verificationResult.valid
+                ? `${verificationResult.legal_name}: valid SHA-256 chain (${verificationResult.checkedCount} entries verified)`
+                : `${verificationResult.legal_name}: chain break at seq ${verificationResult.brokenAtSeqNo ?? '?'} — ${verificationResult.reason ?? 'tampering detected'}`}
+            </p>
+          )}
+        </div>
+
         <form
           onSubmit={(event) => void applyAuditFilters(event)}
           className="mb-3 flex flex-wrap gap-2"
@@ -497,7 +777,7 @@ export default function AdminConsole() {
           />
           <button
             type="submit"
-            className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-white"
+            className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50"
           >
             Search
           </button>
@@ -557,7 +837,7 @@ export default function AdminConsole() {
           </p>
         </div>
         {data.analytics && (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-3">
             <CountCard
               title="Workspaces"
               total={data.analytics.workspace_count}

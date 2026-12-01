@@ -15,7 +15,7 @@ export const requireStartupMembership: RequestHandler = async (
     return;
   }
 
-  if (!startupId || !Types.ObjectId.isValid(startupId)) {
+  if (typeof startupId !== "string" || !Types.ObjectId.isValid(startupId)) {
     res.status(400).json({ error: "Invalid startup ID" });
     return;
   }

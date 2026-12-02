@@ -1,6 +1,50 @@
-import { model, models, Schema } from "mongoose";
+import { Model, model, models, Schema, Types } from "mongoose";
 
-const trancheSubmissionSchema = new Schema(
+interface ExpenseSnapshot {
+  expense: Types.ObjectId;
+  expenseDate: Date;
+  amountMinor: number;
+  currency: string;
+  category: string;
+  description: string;
+  evidence: Types.ObjectId[];
+}
+
+interface TrancheSubmissionRecord {
+  grantAward: Types.ObjectId;
+  tranche: Types.ObjectId;
+  version: number;
+  expenses: Types.ObjectId[];
+  expenseSnapshots: ExpenseSnapshot[];
+  deliverables: Types.ObjectId[];
+  submittedBy: Types.ObjectId;
+  submittedAt: Date;
+  status: "submitted" | "in_review" | "changes_requested" | "approved" | "rejected";
+}
+
+const expenseSnapshotSchema = new Schema(
+  {
+    expense: {
+      type: Schema.Types.ObjectId,
+      ref: "Expense",
+      required: true,
+    },
+    expenseDate: { type: Date, required: true },
+    amountMinor: {
+      type: Number,
+      required: true,
+      min: 0,
+      validate: Number.isSafeInteger,
+    },
+    currency: { type: String, required: true, uppercase: true },
+    category: { type: String, required: true },
+    description: { type: String, required: true },
+    evidence: [{ type: Schema.Types.ObjectId, ref: "Evidence" }],
+  },
+  { _id: false },
+);
+
+const trancheSubmissionSchema = new Schema<TrancheSubmissionRecord>(
   {
     grantAward: {
       type: Schema.Types.ObjectId,
@@ -10,6 +54,7 @@ const trancheSubmissionSchema = new Schema(
     tranche: { type: Schema.Types.ObjectId, ref: "Tranche", required: true },
     version: { type: Number, required: true, min: 1 },
     expenses: [{ type: Schema.Types.ObjectId, ref: "Expense" }],
+    expenseSnapshots: { type: [expenseSnapshotSchema], default: [] },
     deliverables: [
       { type: Schema.Types.ObjectId, ref: "MilestoneDeliverable" },
     ],
@@ -36,6 +81,6 @@ trancheSubmissionSchema.index(
   { unique: true },
 );
 
-export const TrancheSubmission =
-  models.TrancheSubmission ??
-  model("TrancheSubmission", trancheSubmissionSchema);
+export const TrancheSubmission: Model<TrancheSubmissionRecord> =
+  (models.TrancheSubmission as Model<TrancheSubmissionRecord> | undefined) ??
+  model<TrancheSubmissionRecord>("TrancheSubmission", trancheSubmissionSchema);

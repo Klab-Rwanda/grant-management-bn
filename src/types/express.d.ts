@@ -10,6 +10,10 @@ declare global {
         startupId: string;
         role: string;
       };
+      institutionAccess?: {
+        institutionId: string;
+        role: string;
+      };
     }
   }
 }

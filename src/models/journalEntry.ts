@@ -1,4 +1,25 @@
-import { model, models, Schema } from "mongoose";
+import { Model, model, models, Schema, Types } from "mongoose";
+
+interface JournalLine {
+  account: Types.ObjectId;
+  debitMinor: number;
+  creditMinor: number;
+  memo?: string;
+}
+
+interface JournalEntryRecord {
+  startup: Types.ObjectId;
+  grantAward?: Types.ObjectId;
+  entryDate: Date;
+  description: string;
+  currency: string;
+  lines: JournalLine[];
+  sourceType: "manual" | "expense";
+  sourceId?: Types.ObjectId;
+  status: "draft" | "posted" | "void";
+  createdBy: Types.ObjectId;
+  postedAt?: Date;
+}
 
 const journalLineSchema = new Schema(
   {
@@ -24,7 +45,7 @@ const journalLineSchema = new Schema(
   { _id: false },
 );
 
-const journalEntrySchema = new Schema(
+const journalEntrySchema = new Schema<JournalEntryRecord>(
   {
     startup: { type: Schema.Types.ObjectId, ref: "Startup", required: true },
     grantAward: { type: Schema.Types.ObjectId, ref: "GrantAward" },
@@ -97,5 +118,6 @@ const journalEntrySchema = new Schema(
 
 journalEntrySchema.index({ startup: 1, entryDate: -1 });
 
-export const JournalEntry =
-  models.JournalEntry ?? model("JournalEntry", journalEntrySchema);
+export const JournalEntry: Model<JournalEntryRecord> =
+  (models.JournalEntry as Model<JournalEntryRecord> | undefined) ??
+  model<JournalEntryRecord>("JournalEntry", journalEntrySchema);

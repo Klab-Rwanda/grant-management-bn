@@ -1,5 +1,6 @@
 import type { RequestHandler } from "express";
 import { Types } from "mongoose";
+import { Startup } from "../models/startup";
 import { StartupMembership } from "../models/startupMembers";
 
 export const requireStartupMembership: RequestHandler = async (
@@ -21,16 +22,23 @@ export const requireStartupMembership: RequestHandler = async (
   }
 
   try {
-    const membership = await StartupMembership.findOne({
-      startup: startupId,
-      user: userId,
-      status: "active",
-    })
-      .select("role")
-      .lean();
+    const [membership, activeStartup] = await Promise.all([
+      StartupMembership.findOne({
+        startup: startupId,
+        user: userId,
+        status: "active",
+      })
+        .select("role")
+        .lean(),
+      Startup.exists({ _id: startupId, status: "active" }),
+    ]);
 
     if (!membership) {
       res.status(403).json({ error: "You are not a member of this startup" });
+      return;
+    }
+    if (!activeStartup) {
+      res.status(403).json({ error: "This startup is unavailable" });
       return;
     }
 

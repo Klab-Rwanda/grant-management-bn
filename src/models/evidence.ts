@@ -20,6 +20,7 @@ const evidenceSchema = new Schema(
     },
     originalFilename: { type: String, required: true, trim: true },
     storageKey: { type: String, required: true },
+    sha256: { type: String, match: /^[a-f0-9]{64}$/i },
     mimeType: { type: String, required: true },
     sizeBytes: { type: Number, required: true, min: 1 },
   },
@@ -27,5 +28,6 @@ const evidenceSchema = new Schema(
 );
 
 evidenceSchema.index({ startup: 1, createdAt: -1 });
+evidenceSchema.index({ startup: 1, sha256: 1 });
 
 export const Evidence = models.Evidence ?? model("Evidence", evidenceSchema);

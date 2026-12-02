@@ -51,6 +51,7 @@ disbursementSchema.index(
   { institution: 1, paymentReference: 1 },
   { unique: true },
 );
+disbursementSchema.index({ submission: 1 }, { unique: true });
 
 export const Disbursement =
   models.Disbursement ?? model("Disbursement", disbursementSchema);

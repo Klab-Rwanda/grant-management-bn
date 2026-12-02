@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   getPlatformAnalytics,
   getPlatformHealth,
+  inviteInitialInstitutionManager,
   listInstitutions,
   listPlatformAuditEvents,
   provisionInstitution,
@@ -15,6 +16,10 @@ const router = Router();
 router.use(authenticatePlatformAdmin);
 router.get("/health", getPlatformHealth);
 router.post("/institutions", provisionInstitution);
+router.post(
+  "/institutions/:institutionId/invitations",
+  inviteInitialInstitutionManager,
+);
 router.get("/institutions", listInstitutions);
 router.patch(
   "/institutions/:institutionId/status",

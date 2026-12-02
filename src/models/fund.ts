@@ -21,6 +21,13 @@ const fundSchema = new Schema(
       min: 0,
       validate: Number.isSafeInteger,
     },
+    allocatedBudgetMinor: {
+      type: Number,
+      required: true,
+      min: 0,
+      default: 0,
+      validate: Number.isSafeInteger,
+    },
     status: {
       type: String,
       enum: ["active", "closed"],

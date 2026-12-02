@@ -52,7 +52,6 @@ export async function provisionInstitution(
         ],
         { session },
       );
-
       await AuditEvent.create(
         [
           {

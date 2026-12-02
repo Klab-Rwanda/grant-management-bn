@@ -14,6 +14,13 @@ const grantAwardSchema = new Schema(
       min: 0,
       validate: Number.isSafeInteger,
     },
+    scheduledAmountMinor: {
+      type: Number,
+      required: true,
+      min: 0,
+      default: 0,
+      validate: Number.isSafeInteger,
+    },
     currency: {
       type: String,
       required: true,

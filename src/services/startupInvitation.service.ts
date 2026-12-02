@@ -1,10 +1,19 @@
 import { createHash, randomBytes } from "node:crypto";
 import mongoose from "mongoose";
+import { AuditEvent } from "../models/auditEvent";
+import { Institution } from "../models/institution";
+import { InstitutionMembership } from "../models/institutionMembers";
 import { StartupMembership } from "../models/startupMembers";
+import { Startup } from "../models/startup";
 import { User } from "../models/user";
 import { WorkspaceInvitation } from "../models/workspaceInvitation";
+import { INSTITUTION_ROLES } from "../models/roles";
 
 export type StartupInviteRole = "finance_lead" | "operations_lead";
+type InstitutionInviteRole = (typeof INSTITUTION_ROLES)[number];
+type AcceptedWorkspace =
+  | { workspaceModel: "Startup"; startupId: string; role: StartupInviteRole }
+  | { workspaceModel: "Institution"; institutionId: string; role: InstitutionInviteRole };
 
 export class InvitationServiceError extends Error {
   constructor(
@@ -27,6 +36,10 @@ function isDuplicateKeyError(error: unknown): boolean {
 
 function isStartupInviteRole(role: string): role is StartupInviteRole {
   return role === "finance_lead" || role === "operations_lead";
+}
+
+function isInstitutionInviteRole(role: string): role is InstitutionInviteRole {
+  return INSTITUTION_ROLES.some((institutionRole) => institutionRole === role);
 }
 
 export async function createStartupInvitation(input: {
@@ -87,16 +100,14 @@ export async function createStartupInvitation(input: {
   }
 }
 
-export async function acceptStartupInvitation(
+export async function acceptWorkspaceInvitation(
   userId: string,
   inviteToken: string,
 ) {
   const tokenHash = createHash("sha256").update(inviteToken).digest("hex");
   const session = await mongoose.startSession();
 
-  let accepted:
-    | { startupId: string; role: StartupInviteRole }
-    | undefined;
+  let accepted: AcceptedWorkspace | undefined;
 
   try {
     await session.withTransaction(async () => {
@@ -129,50 +140,102 @@ export async function acceptStartupInvitation(
         );
       }
 
-      if (!isStartupInviteRole(invitation.role)) {
-        throw new InvitationServiceError("Invalid startup invitation role", 400);
-      }
-
-      const existingMembership = await StartupMembership.findOne({
-        startup: invitation.workspace,
-        user: userId,
-      }).session(session);
-
-      if (existingMembership) {
-        throw new InvitationServiceError(
-          "You are already a member of this startup",
-          409,
-        );
-      }
-
-      await StartupMembership.create(
-        [
-          {
+      if (invitation.workspaceModel === "Startup") {
+        if (!isStartupInviteRole(invitation.role)) {
+          throw new InvitationServiceError("Invalid startup invitation role", 400);
+        }
+        if (!(await Startup.exists({
+          _id: invitation.workspace,
+          status: "active",
+        }).session(session))) {
+          throw new InvitationServiceError("Startup is unavailable", 409);
+        }
+        const existingMembership = await StartupMembership.findOne({
+          startup: invitation.workspace,
+          user: userId,
+        }).session(session);
+        if (existingMembership) {
+          throw new InvitationServiceError(
+            "You are already a member of this startup",
+            409,
+          );
+        }
+        await StartupMembership.create(
+          [{
             startup: invitation.workspace,
             user: userId,
             role: invitation.role,
             status: "active",
             invitedBy: invitation.invitedBy,
             joinedAt: new Date(),
-          },
-        ],
-        { session },
-      );
+          }],
+          { session },
+        );
+        accepted = {
+          workspaceModel: "Startup",
+          startupId: invitation.workspace.toString(),
+          role: invitation.role,
+        };
+      } else if (invitation.workspaceModel === "Institution") {
+        if (!isInstitutionInviteRole(invitation.role)) {
+          throw new InvitationServiceError("Invalid institution invitation role", 400);
+        }
+        if (!(await Institution.exists({
+          _id: invitation.workspace,
+          status: "active",
+        }).session(session))) {
+          throw new InvitationServiceError("Institution is unavailable", 409);
+        }
+        const existingMembership = await InstitutionMembership.findOne({
+          institution: invitation.workspace,
+          user: userId,
+        }).session(session);
+        if (existingMembership) {
+          throw new InvitationServiceError(
+            "You are already a member of this institution",
+            409,
+          );
+        }
+        const [membership] = await InstitutionMembership.create(
+          [{
+            institution: invitation.workspace,
+            user: userId,
+            role: invitation.role,
+            status: "active",
+            invitedBy: invitation.invitedBy,
+            joinedAt: new Date(),
+          }],
+          { session },
+        );
+        await AuditEvent.create(
+          [{
+            scopeType: "institution",
+            scopeId: invitation.workspace,
+            actor: userId,
+            action: "institution_invitation.accepted",
+            entityType: "InstitutionMembership",
+            entityId: membership._id,
+          }],
+          { session },
+        );
+        accepted = {
+          workspaceModel: "Institution",
+          institutionId: invitation.workspace.toString(),
+          role: invitation.role,
+        };
+      } else {
+        throw new InvitationServiceError("Invalid invitation workspace", 400);
+      }
 
       invitation.status = "accepted";
       invitation.acceptedAt = new Date();
       invitation.acceptedBy = user._id;
       await invitation.save({ session });
-
-      accepted = {
-        startupId: invitation.workspace.toString(),
-        role: invitation.role,
-      };
     });
   } catch (error) {
     if (isDuplicateKeyError(error)) {
       throw new InvitationServiceError(
-        "You are already a member of this startup",
+        "You are already a member of this workspace",
         409,
       );
     }

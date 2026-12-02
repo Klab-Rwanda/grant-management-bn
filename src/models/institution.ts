@@ -17,6 +17,7 @@ const institutionSchema = new Schema(
       default: "active",
       required: true,
     },
+    membershipRevision: { type: Number, default: 0, select: false },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
   },
   { timestamps: true },

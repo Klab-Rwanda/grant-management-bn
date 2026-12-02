@@ -1,5 +1,445 @@
 import type { JsonObject } from "swagger-ui-express";
 
+type RequestSchema = {
+  required: string[];
+  properties: Record<string, unknown>;
+};
+
+const errorResponse = {
+  description: "Request failed",
+  content: {
+    "application/json": {
+      schema: { $ref: "#/components/schemas/ErrorResponse" },
+    },
+  },
+};
+
+function documentedOperation(
+  tag: string,
+  summary: string,
+  successCode: "200" | "201",
+  pathIds: string[] = [],
+  request?: RequestSchema,
+  paginated = false,
+) {
+  const responses: Record<string, unknown> = {
+    [successCode]: {
+      description: "Request completed successfully",
+      content: { "application/json": { schema: { type: "object" } } },
+    },
+    "400": errorResponse,
+    "401": errorResponse,
+    "403": errorResponse,
+    "404": errorResponse,
+    "409": errorResponse,
+  };
+  return {
+    tags: [tag],
+    summary,
+    security: [{ bearerAuth: [] }],
+    ...(pathIds.length
+      ? {
+          parameters: pathIds.map((name) => ({
+            name,
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+            description: "MongoDB ObjectId",
+          })),
+        }
+      : {}),
+    ...(paginated
+      ? {
+          parameters: [
+            ...(pathIds.length
+              ? pathIds.map((name) => ({
+                  name,
+                  in: "path",
+                  required: true,
+                  schema: { type: "string" },
+                  description: "MongoDB ObjectId",
+                }))
+              : []),
+            {
+              name: "page",
+              in: "query",
+              schema: { type: "integer", minimum: 1, default: 1 },
+            },
+            {
+              name: "limit",
+              in: "query",
+              schema: { type: "integer", minimum: 1, maximum: 100, default: 20 },
+            },
+          ],
+        }
+      : {}),
+    ...(request
+      ? {
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: request.required,
+                  properties: request.properties,
+                },
+              },
+            },
+          },
+        }
+      : {}),
+    responses,
+  };
+}
+
+const remainingApiPaths: Record<string, unknown> = {
+  "/api/institutions/mine": {
+    get: documentedOperation("Institution Workspace", "List the signed-in user's active institution memberships", "200", [], undefined, true),
+  },
+  "/api/platform/institutions/{institutionId}/invitations": {
+    post: {
+      tags: ["Platform"],
+      summary: "Invite the initial grant program manager to an institution",
+      security: [{ platformAdminAuth: [] }],
+      parameters: [{
+        name: "institutionId",
+        in: "path",
+        required: true,
+        schema: { type: "string" },
+      }],
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["email"],
+              properties: { email: { type: "string", format: "email" } },
+            },
+          },
+        },
+      },
+      responses: {
+        "201": {
+          description: "Initial manager invitation created; securely deliver its one-time token",
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["id", "email", "role", "expiresAt", "inviteToken"],
+                properties: {
+                  id: { type: "string" },
+                  email: { type: "string", format: "email" },
+                  role: { $ref: "#/components/schemas/InstitutionRole" },
+                  expiresAt: { type: "string", format: "date-time" },
+                  inviteToken: { type: "string" },
+                },
+              },
+            },
+          },
+        },
+        "400": errorResponse,
+        "401": errorResponse,
+        "403": errorResponse,
+        "404": errorResponse,
+        "409": errorResponse,
+      },
+    },
+  },
+  "/api/startups/{startupId}/grants": {
+    get: documentedOperation("Startup Operations", "List grant awards for a startup", "200", ["startupId"], undefined, true),
+  },
+  "/api/institutions/{institutionId}/members": {
+    get: documentedOperation("Institution Workspace", "List institution members and roles", "200", ["institutionId"], undefined, true),
+  },
+  "/api/institutions/{institutionId}/members/{membershipId}": {
+    patch: documentedOperation("Institution Workspace", "Update an institution member role or status (manager only)", "200", ["institutionId", "membershipId"], {
+      required: [],
+      properties: {
+        role: { $ref: "#/components/schemas/InstitutionRole" },
+        status: { type: "string", enum: ["active", "suspended"] },
+      },
+    }),
+  },
+  "/api/institutions/{institutionId}/invitations": {
+    get: documentedOperation("Institution Workspace", "List pending institution invitations (manager only)", "200", ["institutionId"], undefined, true),
+    post: {
+      ...documentedOperation("Institution Workspace", "Invite a member to the institution (manager only)", "201", ["institutionId"], {
+        required: ["email", "role"],
+        properties: {
+          email: { type: "string", format: "email" },
+          role: { $ref: "#/components/schemas/InstitutionRole" },
+        },
+      }),
+      responses: {
+        "201": {
+          description: "Invitation created; securely deliver the one-time token to the invitee",
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["id", "email", "role", "expiresAt", "inviteToken"],
+                properties: {
+                  id: { type: "string" },
+                  email: { type: "string", format: "email" },
+                  role: { $ref: "#/components/schemas/InstitutionRole" },
+                  expiresAt: { type: "string", format: "date-time" },
+                  inviteToken: { type: "string" },
+                },
+              },
+            },
+          },
+        },
+        "400": errorResponse,
+        "401": errorResponse,
+        "403": errorResponse,
+        "404": errorResponse,
+        "409": errorResponse,
+      },
+    },
+  },
+  "/api/institutions/{institutionId}/invitations/{invitationId}": {
+    delete: documentedOperation("Institution Workspace", "Revoke a pending institution invitation (manager only)", "200", ["institutionId", "invitationId"]),
+  },
+  "/api/startups/{startupId}/grants/{grantAwardId}/accept": {
+    post: documentedOperation("Startup Operations", "Accept a grant award", "200", ["startupId", "grantAwardId"]),
+  },
+  "/api/startups/{startupId}/grants/{grantAwardId}/tranches": {
+    get: documentedOperation("Startup Operations", "List award tranches", "200", ["startupId", "grantAwardId"]),
+  },
+  "/api/startups/{startupId}/grants/{grantAwardId}/submissions": {
+    get: documentedOperation("Submissions", "List tranche submissions", "200", ["startupId", "grantAwardId"], undefined, true),
+  },
+  "/api/startups/{startupId}/grants/{grantAwardId}/tranches/{trancheId}/submissions": {
+    post: documentedOperation("Submissions", "Submit expenses and deliverables for a tranche", "201", ["startupId", "grantAwardId", "trancheId"], {
+      required: [],
+      properties: {
+        expenseIds: { type: "array", items: { type: "string" } },
+        deliverableIds: { type: "array", items: { type: "string" } },
+      },
+    }),
+  },
+  "/api/startups/{startupId}/accounts": {
+    get: documentedOperation("Startup Operations", "List ledger accounts", "200", ["startupId"], undefined, true),
+    post: documentedOperation("Startup Operations", "Create a ledger account", "201", ["startupId"], {
+      required: ["code", "name", "accountType"],
+      properties: {
+        code: { type: "string" },
+        name: { type: "string" },
+        accountType: { type: "string", enum: ["asset", "liability", "equity", "income", "expense"] },
+      },
+    }),
+  },
+  "/api/startups/{startupId}/journal-entries": {
+    get: documentedOperation("Startup Operations", "List journal entries", "200", ["startupId"], undefined, true),
+    post: documentedOperation("Startup Operations", "Create a balanced journal entry", "201", ["startupId"], {
+      required: ["entryDate", "description", "currency", "lines"],
+      properties: {
+        entryDate: { type: "string", format: "date-time" },
+        description: { type: "string" },
+        currency: { type: "string", pattern: "^[A-Za-z]{3}$" },
+        grantAwardId: { type: "string" },
+        lines: {
+          type: "array",
+          minItems: 2,
+          items: {
+            type: "object",
+            required: ["accountId", "debitMinor", "creditMinor"],
+            properties: {
+              accountId: { type: "string" },
+              debitMinor: { type: "integer", minimum: 0 },
+              creditMinor: { type: "integer", minimum: 0 },
+              memo: { type: "string" },
+            },
+          },
+        },
+      },
+    }),
+  },
+  "/api/startups/{startupId}/journal-entries/{entryId}/post": {
+    post: documentedOperation("Startup Operations", "Post a journal entry", "200", ["startupId", "entryId"]),
+  },
+  "/api/startups/{startupId}/expenses": {
+    get: documentedOperation("Startup Operations", "List expenses", "200", ["startupId"], undefined, true),
+    post: documentedOperation("Startup Operations", "Record an expense against a posted journal entry", "201", ["startupId"], {
+      required: ["journalEntryId", "expenseDate", "amountMinor", "currency", "category", "description"],
+      properties: {
+        journalEntryId: { type: "string" },
+        grantAwardId: { type: "string" },
+        expenseDate: { type: "string", format: "date-time" },
+        amountMinor: { type: "integer", minimum: 1 },
+        currency: { type: "string", pattern: "^[A-Za-z]{3}$" },
+        category: { type: "string" },
+        description: { type: "string" },
+        evidenceIds: { type: "array", items: { type: "string" } },
+      },
+    }),
+  },
+  "/api/startups/{startupId}/evidence": {
+    get: documentedOperation("Evidence", "List startup evidence metadata", "200", ["startupId"], undefined, true),
+    post: {
+      ...documentedOperation("Evidence", "Upload PDF, JPEG, or PNG evidence (maximum 20 MB)", "201", ["startupId"]),
+      parameters: [
+        { name: "startupId", in: "path", required: true, schema: { type: "string" } },
+        { name: "x-file-name", in: "header", required: true, schema: { type: "string" } },
+        {
+          name: "x-evidence-category",
+          in: "header",
+          required: false,
+          schema: { type: "string", enum: ["receipt", "invoice", "bank_statement", "deliverable", "agreement", "other"] },
+        },
+        { name: "x-grant-award-id", in: "header", required: false, schema: { type: "string" } },
+      ],
+      requestBody: {
+        required: true,
+        content: {
+          "application/pdf": { schema: { type: "string", format: "binary" } },
+          "image/jpeg": { schema: { type: "string", format: "binary" } },
+          "image/png": { schema: { type: "string", format: "binary" } },
+        },
+      },
+    },
+  },
+  "/api/startups/{startupId}/evidence/{evidenceId}/download": {
+    get: documentedOperation("Evidence", "Download an evidence file", "200", ["startupId", "evidenceId"]),
+  },
+  "/api/startups/{startupId}/activity-logs": {
+    get: documentedOperation("Startup Operations", "List startup activity logs", "200", ["startupId"], undefined, true),
+    post: documentedOperation("Startup Operations", "Create an activity log", "201", ["startupId"], {
+      required: ["title", "details", "activityDate"],
+      properties: {
+        title: { type: "string" },
+        details: { type: "string" },
+        activityDate: { type: "string", format: "date-time" },
+        grantAwardId: { type: "string" },
+      },
+    }),
+  },
+  "/api/startups/{startupId}/grants/{grantAwardId}/tranches/{trancheId}/deliverables": {
+    get: documentedOperation("Startup Operations", "List tranche deliverables", "200", ["startupId", "grantAwardId", "trancheId"]),
+    post: documentedOperation("Startup Operations", "Create a milestone deliverable", "201", ["startupId", "grantAwardId", "trancheId"], {
+      required: ["title", "description"],
+      properties: {
+        title: { type: "string" },
+        description: { type: "string" },
+        evidenceIds: { type: "array", items: { type: "string" } },
+      },
+    }),
+  },
+  "/api/startups/{startupId}/tasks": {
+    get: documentedOperation("Startup Operations", "List team tasks", "200", ["startupId"], undefined, true),
+    post: documentedOperation("Startup Operations", "Create a team task", "201", ["startupId"], {
+      required: ["assignedTo", "title"],
+      properties: {
+        assignedTo: { type: "string" },
+        title: { type: "string" },
+        description: { type: "string" },
+        dueDate: { type: "string", format: "date-time" },
+      },
+    }),
+  },
+  "/api/startups/{startupId}/tasks/{taskId}/status": {
+    patch: documentedOperation("Startup Operations", "Update a team task status", "200", ["startupId", "taskId"], {
+      required: ["status"],
+      properties: { status: { type: "string", enum: ["open", "in_progress", "completed", "cancelled"] } },
+    }),
+  },
+  "/api/institutions/{institutionId}/funds": {
+    get: documentedOperation("Grant Administration", "List institution funds", "200", ["institutionId"], undefined, true),
+    post: documentedOperation("Grant Administration", "Create a fund", "201", ["institutionId"], {
+      required: ["name", "code", "currency", "totalAmountMinor"],
+      properties: {
+        name: { type: "string" },
+        code: { type: "string" },
+        currency: { type: "string", pattern: "^[A-Za-z]{3}$" },
+        totalAmountMinor: { type: "integer", minimum: 1 },
+      },
+    }),
+  },
+  "/api/institutions/{institutionId}/programs": {
+    get: documentedOperation("Grant Administration", "List grant programs", "200", ["institutionId"], undefined, true),
+    post: documentedOperation("Grant Administration", "Create a grant program", "201", ["institutionId"], {
+      required: ["fundId", "code", "name", "budgetMinor", "currency"],
+      properties: {
+        fundId: { type: "string" },
+        code: { type: "string" },
+        name: { type: "string" },
+        description: { type: "string" },
+        budgetMinor: { type: "integer", minimum: 1 },
+        currency: { type: "string", pattern: "^[A-Za-z]{3}$" },
+        applicationOpensAt: { type: "string", format: "date-time" },
+        applicationClosesAt: { type: "string", format: "date-time" },
+      },
+    }),
+  },
+  "/api/institutions/{institutionId}/programs/{programId}/status": {
+    patch: documentedOperation("Grant Administration", "Change grant program status", "200", ["institutionId", "programId"], {
+      required: ["status"],
+      properties: { status: { type: "string", enum: ["draft", "open", "closed", "archived"] } },
+    }),
+  },
+  "/api/institutions/{institutionId}/programs/{programId}/awards": {
+    get: documentedOperation("Grant Administration", "List program awards", "200", ["institutionId", "programId"], undefined, true),
+    post: documentedOperation("Grant Administration", "Award a grant to a startup", "201", ["institutionId", "programId"], {
+      required: ["startupId", "awardedAmountMinor", "currency"],
+      properties: {
+        startupId: { type: "string" },
+        awardedAmountMinor: { type: "integer", minimum: 1 },
+        currency: { type: "string", pattern: "^[A-Za-z]{3}$" },
+        startDate: { type: "string", format: "date-time" },
+        endDate: { type: "string", format: "date-time" },
+      },
+    }),
+  },
+  "/api/institutions/{institutionId}/awards/{grantAwardId}/tranches": {
+    get: documentedOperation("Grant Administration", "List award tranches", "200", ["institutionId", "grantAwardId"]),
+    post: documentedOperation("Grant Administration", "Create an award tranche", "201", ["institutionId", "grantAwardId"], {
+      required: ["sequence", "amountMinor", "milestone"],
+      properties: {
+        sequence: { type: "integer", minimum: 1 },
+        amountMinor: { type: "integer", minimum: 1 },
+        milestone: { type: "string" },
+        plannedDate: { type: "string", format: "date-time" },
+      },
+    }),
+  },
+  "/api/institutions/{institutionId}/reviews": {
+    get: documentedOperation("Submissions", "List the institution review queue", "200", ["institutionId"], undefined, true),
+  },
+  "/api/institutions/{institutionId}/submissions/{submissionId}/reviews": {
+    post: documentedOperation("Submissions", "Review a submission or its item", "200", ["institutionId", "submissionId"], {
+      required: ["targetModel", "targetId", "decision"],
+      properties: {
+        targetModel: { type: "string", enum: ["TrancheSubmission", "Expense", "MilestoneDeliverable"] },
+        targetId: { type: "string" },
+        decision: { type: "string", enum: ["approved", "rejected", "changes_requested"] },
+        comment: { type: "string" },
+      },
+    }),
+  },
+  "/api/institutions/{institutionId}/submissions/{submissionId}/signoffs": {
+    post: documentedOperation("Submissions", "Record a committee disbursement signoff", "201", ["institutionId", "submissionId"], {
+      required: ["decision"],
+      properties: {
+        decision: { type: "string", enum: ["approved", "rejected"] },
+        comment: { type: "string" },
+      },
+    }),
+  },
+  "/api/institutions/{institutionId}/submissions/{submissionId}/disbursements": {
+    post: documentedOperation("Submissions", "Reconcile a disbursement", "201", ["institutionId", "submissionId"], {
+      required: ["paymentReference", "amountMinor", "currency", "paymentDate"],
+      properties: {
+        paymentReference: { type: "string" },
+        amountMinor: { type: "integer", minimum: 1 },
+        currency: { type: "string", pattern: "^[A-Za-z]{3}$" },
+        paymentDate: { type: "string", format: "date-time" },
+      },
+    }),
+  },
+};
+
 export const swaggerSpec: JsonObject = {
   openapi: "3.0.3",
   info: {
@@ -17,6 +457,11 @@ export const swaggerSpec: JsonObject = {
     { name: "Health", description: "Service health check" },
     { name: "Auth", description: "User authentication and profile" },
     { name: "Startups", description: "Startup workspace management and invitations" },
+    { name: "Startup Operations", description: "Startup finance, evidence, activity, and task workflows" },
+    { name: "Institution Workspace", description: "Institution invitations, memberships, and role management" },
+    { name: "Grant Administration", description: "Institution fund, program, award, and tranche management" },
+    { name: "Submissions", description: "Grant submission review, approval, and disbursement" },
+    { name: "Evidence", description: "Startup evidence metadata and file access" },
     { name: "Invitations", description: "Workspace invitation acceptance" },
     { name: "Platform Auth", description: "Platform administrator authentication" },
     { name: "Platform", description: "Ecosystem platform administration" },
@@ -74,6 +519,10 @@ export const swaggerSpec: JsonObject = {
         type: "string",
         enum: ["active", "suspended", "closed"],
       },
+      InstitutionRole: {
+        type: "string",
+        enum: ["grant_program_manager", "financial_reviewer", "committee_approver"],
+      },
       StartupInviteRole: {
         type: "string",
         enum: ["finance_lead", "operations_lead"],
@@ -81,6 +530,7 @@ export const swaggerSpec: JsonObject = {
     },
   },
   paths: {
+    ...remainingApiPaths,
     "/": {
       get: {
         tags: ["Health"],
@@ -406,7 +856,7 @@ export const swaggerSpec: JsonObject = {
     "/api/invitations/accept": {
       post: {
         tags: ["Invitations"],
-        summary: "Accept a startup workspace invitation",
+        summary: "Accept a startup or institution workspace invitation",
         security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
@@ -429,11 +879,18 @@ export const swaggerSpec: JsonObject = {
               "application/json": {
                 schema: {
                   type: "object",
-                  required: ["message", "startupId", "role"],
+                  required: ["message", "workspaceModel", "role"],
                   properties: {
                     message: { type: "string", example: "Invitation accepted" },
+                    workspaceModel: { type: "string", enum: ["Startup", "Institution"] },
                     startupId: { type: "string" },
-                    role: { $ref: "#/components/schemas/StartupInviteRole" },
+                    institutionId: { type: "string" },
+                    role: {
+                      oneOf: [
+                        { $ref: "#/components/schemas/StartupInviteRole" },
+                        { $ref: "#/components/schemas/InstitutionRole" },
+                      ],
+                    },
                   },
                 },
               },
@@ -464,7 +921,7 @@ export const swaggerSpec: JsonObject = {
             },
           },
           "409": {
-            description: "User is already a member of this startup",
+            description: "User is already a member of this workspace",
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/ErrorResponse" },

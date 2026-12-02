@@ -1,6 +1,6 @@
 import type { NextFunction, RequestHandler, Response } from "express";
 import {
-  acceptStartupInvitation,
+  acceptWorkspaceInvitation,
   createStartupInvitation,
   InvitationServiceError,
 } from "../services/startupInvitation.service";
@@ -83,7 +83,7 @@ export const acceptInvitation: RequestHandler = async (req, res, next) => {
   }
 
   try {
-    const result = await acceptStartupInvitation(userId, body.inviteToken);
+    const result = await acceptWorkspaceInvitation(userId, body.inviteToken);
     res.json({ message: "Invitation accepted", ...result });
   } catch (error) {
     sendError(error, res, next);

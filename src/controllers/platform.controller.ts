@@ -6,6 +6,10 @@ import {
 } from "../services/platform.service";
 import { Institution } from "../models/institution";
 import { AuditEvent } from "../models/auditEvent";
+import {
+  createInstitutionInvitation,
+  InstitutionWorkspaceServiceError,
+} from "../services/institutionWorkspace.service";
 
 
 export const getPlatformHealth: RequestHandler = (_req, res) => {
@@ -72,6 +76,52 @@ export const provisionInstitution: RequestHandler = async (req, res, next) => {
     handlePlatformError(error, res, next);
   }
 };
+
+export const inviteInitialInstitutionManager: RequestHandler = async (
+  req,
+  res,
+  next,
+) => {
+  const institutionId = req.params.institutionId;
+  const body: unknown = req.body;
+  const userId = req.auth?.userId;
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+  if (
+    typeof institutionId !== "string" ||
+    !mongoose.Types.ObjectId.isValid(institutionId) ||
+    !isObject(body) ||
+    typeof body.email !== "string" ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)
+  ) {
+    res.status(400).json({ error: "Provide a valid institution ID and manager email" });
+    return;
+  }
+  try {
+    const invitation = await createInstitutionInvitation({
+      institutionId,
+      invitedBy: userId,
+      email: body.email,
+      role: "grant_program_manager",
+    });
+    res.status(201).json({
+      id: invitation.id,
+      email: invitation.email,
+      role: invitation.role,
+      expiresAt: invitation.expiresAt,
+      inviteToken: invitation.inviteToken,
+    });
+  } catch (error) {
+    if (error instanceof InstitutionWorkspaceServiceError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
+    handlePlatformError(error, res, next);
+  }
+};
+
 export const listInstitutions: RequestHandler = async (req, res, next) => {
   const page = Number(req.query.page ?? 1);
   const limit = Number(req.query.limit ?? 20);

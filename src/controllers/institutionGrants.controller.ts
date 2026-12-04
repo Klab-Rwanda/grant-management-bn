@@ -6,6 +6,7 @@ import {
   createGrantProgram as createGrantProgramService,
   createTranche as createTrancheService,
   InstitutionGrantServiceError,
+  listActiveStartups as listActiveStartupsService,
   listFunds as listFundsService,
   listGrantAwardTranches as listGrantAwardTranchesService,
   listGrantAwards as listGrantAwardsService,
@@ -55,6 +56,20 @@ function handleError(error: unknown, res: Response, next: NextFunction): void {
   }
   next(error);
 }
+
+export const listActiveStartups: RequestHandler = async (req, res, next) => {
+  const paging = pagination(req);
+  const search = req.query.search ?? "";
+  if (!paging || typeof search !== "string" || search.length > 100) {
+    res.status(400).json({ error: "Invalid startup search or pagination" });
+    return;
+  }
+  try {
+    res.json(await listActiveStartupsService(search, paging.page, paging.limit));
+  } catch (error) {
+    handleError(error, res, next);
+  }
+};
 
 export const listFunds: RequestHandler = async (req, res, next) => {
   const paging = pagination(req);

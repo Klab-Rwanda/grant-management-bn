@@ -8,6 +8,7 @@ import { Startup } from "../models/startup";
 import { User } from "../models/user";
 import { WorkspaceInvitation } from "../models/workspaceInvitation";
 import { INSTITUTION_ROLES } from "../models/roles";
+import { sendWorkspaceInvitationEmail } from "./email.service";
 
 export type StartupInviteRole = "finance_lead" | "operations_lead";
 type InstitutionInviteRole = (typeof INSTITUTION_ROLES)[number];
@@ -47,6 +48,7 @@ export async function createStartupInvitation(input: {
   invitedBy: string;
   email: string;
   role: string;
+  appOrigin?: string;
 }) {
   if (!isStartupInviteRole(input.role)) {
     throw new InvitationServiceError("Invalid startup invitation role", 400);
@@ -81,12 +83,23 @@ export async function createStartupInvitation(input: {
       status: "pending",
     });
 
+    const startup = await Startup.findById(input.startupId).select("name").lean();
+    const emailDelivery = await sendWorkspaceInvitationEmail({
+      email,
+      inviteToken,
+      workspaceName: startup?.name || "your startup workspace",
+      role: input.role,
+      expiresAt: invitation.expiresAt,
+      appOrigin: input.appOrigin,
+    });
+
     return {
       id: invitation._id.toString(),
       email,
       role: input.role,
       expiresAt: invitation.expiresAt,
       inviteToken,
+      emailDelivery,
     };
   } catch (error) {
     if (isDuplicateKeyError(error)) {
@@ -120,7 +133,6 @@ export async function acceptWorkspaceInvitation(
       }
 
       const invitation = await WorkspaceInvitation.findOne({
-        workspaceModel: "Startup",
         tokenHash,
         status: "pending",
         expiresAt: { $gt: new Date() },

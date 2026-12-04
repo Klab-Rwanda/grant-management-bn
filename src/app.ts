@@ -9,6 +9,31 @@ import platformRoutes from "./routes/platform.routes";
 import institutionRoutes from "./routes/institution.routes";
 const app = express();
 
+const configuredOrigins = (process.env.APP_ORIGIN ?? "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use((req, res, next) => {
+  const origin = req.get("origin");
+  const originAllowed =
+    configuredOrigins.length === 0 || (origin !== undefined && configuredOrigins.includes(origin));
+  if (origin && originAllowed) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PATCH,PUT,DELETE,OPTIONS");
+  }
+
+  if (req.method === "OPTIONS") {
+    res.sendStatus(origin && originAllowed ? 204 : 403);
+    return;
+  }
+
+  next();
+});
+
 app.use(express.json());
 app.use("/api/auth", authenticateRoutes);
 app.use("/api/startups", startupRoutes);

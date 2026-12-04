@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  listActiveStartups,
   createFund,
   createGrantAward,
   createGrantProgram,
@@ -33,9 +34,18 @@ import {
 const router = Router();
 
 router.get("/mine", authenticate, listMyInstitutionMemberships);
-router.use(authenticate, requireInstitutionMembership);
+router.use(
+  "/:institutionId",
+  authenticate,
+  requireInstitutionMembership,
+);
 
 router.get("/:institutionId/members", listInstitutionMembers);
+router.get(
+  "/:institutionId/startups",
+  requireInstitutionRole("grant_program_manager"),
+  listActiveStartups,
+);
 router.patch(
   "/:institutionId/members/:membershipId",
   requireInstitutionRole("grant_program_manager"),

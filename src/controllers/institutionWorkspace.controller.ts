@@ -101,6 +101,7 @@ export const createInstitutionInvitation: RequestHandler = async (req, res, next
       invitedBy: req.auth!.userId,
       email: body.email,
       role: body.role,
+      appOrigin: req.get("origin"),
     });
     res.status(201).json({
       id: invitation.id,
@@ -108,6 +109,7 @@ export const createInstitutionInvitation: RequestHandler = async (req, res, next
       role: invitation.role,
       expiresAt: invitation.expiresAt,
       inviteToken: invitation.inviteToken,
+      emailDelivery: invitation.emailDelivery,
     });
   } catch (error) {
     handleError(error, res, next);

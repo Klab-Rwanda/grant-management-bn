@@ -4,6 +4,7 @@ import { AuditEvent } from "../models/auditEvent";
 import { Institution } from "../models/institution";
 import { InstitutionMembership } from "../models/institutionMembers";
 import { WorkspaceInvitation } from "../models/workspaceInvitation";
+import { sendWorkspaceInvitationEmail } from "./email.service";
 
 export const institutionRoles = [
   "grant_program_manager",
@@ -99,6 +100,7 @@ export async function createInstitutionInvitation(input: {
   invitedBy: string;
   email: string;
   role: string;
+  appOrigin?: string;
 }) {
   if (!isInstitutionRole(input.role)) {
     throw new InstitutionWorkspaceServiceError(
@@ -169,12 +171,23 @@ export async function createInstitutionInvitation(input: {
   if (!invitation) {
     throw new Error("Institution invitation creation did not complete");
   }
+  const institution = await Institution.findById(input.institutionId).select("name").lean();
+  const emailDelivery = await sendWorkspaceInvitationEmail({
+    email,
+    inviteToken,
+    workspaceName: institution?.name || "the institution workspace",
+    role: input.role,
+    expiresAt: invitation.expiresAt,
+    appOrigin: input.appOrigin,
+  });
+
   return {
     id: invitation._id.toString(),
     email,
     role: input.role,
     expiresAt: invitation.expiresAt,
     inviteToken,
+    emailDelivery,
   };
 }
 

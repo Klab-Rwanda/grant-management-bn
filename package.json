@@ -2,7 +2,8 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/server.js",
-    "dev": "nodemon --watch src --ext ts --exec tsx src/server.ts"
+    "dev": "nodemon --watch src --ext ts --exec tsx src/server.ts",
+    "seed:admin": "tsx src/scripts/seedPlatformAdmin.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

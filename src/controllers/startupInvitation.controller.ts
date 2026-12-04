@@ -52,6 +52,7 @@ export const createInvitation: RequestHandler = async (req, res, next) => {
       invitedBy: userId,
       email: body.email,
       role: body.role,
+      appOrigin: req.get("origin"),
     });
 
     res.status(201).json({
@@ -59,6 +60,7 @@ export const createInvitation: RequestHandler = async (req, res, next) => {
       email: invitation.email,
       role: invitation.role,
       expiresAt: invitation.expiresAt,
+      emailDelivery: invitation.emailDelivery,
       ...(process.env.NODE_ENV === "production"
         ? {}
         : { inviteToken: invitation.inviteToken }),

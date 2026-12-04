@@ -105,6 +105,7 @@ export const inviteInitialInstitutionManager: RequestHandler = async (
       invitedBy: userId,
       email: body.email,
       role: "grant_program_manager",
+      appOrigin: req.get("origin"),
     });
     res.status(201).json({
       id: invitation.id,
@@ -112,6 +113,7 @@ export const inviteInitialInstitutionManager: RequestHandler = async (
       role: invitation.role,
       expiresAt: invitation.expiresAt,
       inviteToken: invitation.inviteToken,
+      emailDelivery: invitation.emailDelivery,
     });
   } catch (error) {
     if (error instanceof InstitutionWorkspaceServiceError) {

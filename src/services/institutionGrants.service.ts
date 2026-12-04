@@ -16,6 +16,40 @@ export class InstitutionGrantServiceError extends Error {
   }
 }
 
+export async function listActiveStartups(
+  search: string,
+  page: number,
+  limit: number,
+) {
+  const query = search.trim();
+  const filter = {
+    status: "active",
+    ...(query
+      ? {
+          $or: [
+            { name: { $regex: escapeRegExp(query), $options: "i" } },
+            { legalName: { $regex: escapeRegExp(query), $options: "i" } },
+            { slug: { $regex: escapeRegExp(query), $options: "i" } },
+          ],
+        }
+      : {}),
+  };
+  const [startups, total] = await Promise.all([
+    Startup.find(filter)
+      .select("name legalName slug country")
+      .sort({ name: 1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    Startup.countDocuments(filter),
+  ]);
+  return { startups, pagination: { page, limit, total } };
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function isDuplicateKeyError(error: unknown): boolean {
   return (
     typeof error === "object" &&

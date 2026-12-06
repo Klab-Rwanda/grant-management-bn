@@ -6,7 +6,7 @@ export type CreateStartupInput = {
   name: string;
   legalName: string;
   slug: string;
-  country: string;
+  country?: string;
   registrationNumber?: string;
   sector?: string;
 };
@@ -92,4 +92,22 @@ export async function createStartupWorkspace(
   }
 
   return result;
+}
+
+export async function listMyStartupMemberships(
+  userId: string,
+  page: number,
+  limit: number,
+) {
+  const filter = { user: userId, status: "active" };
+  const [memberships, total] = await Promise.all([
+    StartupMembership.find(filter)
+      .populate("startup", "name slug")
+      .sort({ createdAt: 1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    StartupMembership.countDocuments(filter),
+  ]);
+  return { memberships, pagination: { page, limit, total } };
 }

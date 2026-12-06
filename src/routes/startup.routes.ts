@@ -7,7 +7,10 @@ import {
 import {
   createInvitation,
 } from "../controllers/startupInvitation.controller";
-import { createStartup } from "../controllers/startup.controller";
+import {
+  createStartup,
+  listMyStartupMemberships,
+} from "../controllers/startup.controller";
 import {
   acceptGrantAward,
   createActivityLog,
@@ -41,6 +44,7 @@ import {
 const router = Router();
 
 router.post("/", authenticate, createStartup);
+router.get("/mine", authenticate, listMyStartupMemberships);
 router.post(
   "/:startupId/invitations",
   authenticate,

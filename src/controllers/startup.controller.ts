@@ -1,6 +1,7 @@
 import type { NextFunction, RequestHandler, Response } from "express";
 import {
   createStartupWorkspace,
+  listMyStartupMemberships as listMyMembershipsService,
   StartupServiceError,
 } from "../services/startup.service";
 
@@ -38,8 +39,8 @@ export const createStartup: RequestHandler = async (req, res, next) => {
     !body.legalName.trim() ||
     typeof body.slug !== "string" ||
     !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(body.slug.trim()) ||
-    typeof body.country !== "string" ||
-    !body.country.trim()
+    (body.country !== undefined &&
+      (typeof body.country !== "string" || !body.country.trim()))
   ) {
     res.status(400).json({
       error: "Provide a name, legal name, valid slug, and country",
@@ -61,12 +62,37 @@ export const createStartup: RequestHandler = async (req, res, next) => {
       name: body.name,
       legalName: body.legalName,
       slug: body.slug,
-      country: body.country,
+      country: body.country as string | undefined,
       registrationNumber: body.registrationNumber as string | undefined,
       sector: body.sector as string | undefined,
     });
 
     res.status(201).json(result);
+  } catch (error) {
+    handleStartupError(error, res, next);
+  }
+};
+
+export const listMyStartupMemberships: RequestHandler = async (req, res, next) => {
+  const userId = req.auth?.userId;
+  const page = Number(req.query.page ?? 1);
+  const limit = Number(req.query.limit ?? 20);
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+  if (
+    !Number.isSafeInteger(page) ||
+    page < 1 ||
+    !Number.isSafeInteger(limit) ||
+    limit < 1 ||
+    limit > 100
+  ) {
+    res.status(400).json({ error: "Invalid page or limit" });
+    return;
+  }
+  try {
+    res.json(await listMyMembershipsService(userId, page, limit));
   } catch (error) {
     handleStartupError(error, res, next);
   }

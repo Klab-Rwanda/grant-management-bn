@@ -806,7 +806,7 @@ export const swaggerSpec: JsonObject = {
               "application/json": {
                 schema: {
                   type: "object",
-                  required: ["id", "email", "role", "expiresAt"],
+                  required: ["id", "email", "role", "expiresAt", "inviteToken"],
                   properties: {
                     id: { type: "string" },
                     email: { type: "string", format: "email" },
@@ -814,7 +814,7 @@ export const swaggerSpec: JsonObject = {
                     expiresAt: { type: "string", format: "date-time" },
                     inviteToken: {
                       type: "string",
-                      description: "Returned in non-production environments",
+                      description: "Returned to the authenticated founder to copy the invitation link",
                     },
                   },
                 },

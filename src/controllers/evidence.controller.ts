@@ -65,18 +65,28 @@ export const uploadStartupEvidence: RequestHandler = async (req, res, next) => {
   const mimeType = req.get("content-type")?.split(";")[0].trim().toLowerCase();
 
   if (!Buffer.isBuffer(req.body)) {
-    res.status(400).json({ error: "Send the file as a raw binary request body" });
+    res.status(400).json({ error: "Upload a PDF, JPEG, or PNG file" });
     return;
   }
-  if (
-    !filenameHeader ||
-    !safeFilename(filenameHeader) ||
-    !mimeType ||
-    !isEvidenceCategory(categoryHeader) ||
-    (grantAwardId !== undefined && !Types.ObjectId.isValid(grantAwardId))
-  ) {
+  if (!filenameHeader || !safeFilename(filenameHeader)) {
     res.status(400).json({
-      error: "Provide a filename, supported file type, valid evidence category, and optional grant ID",
+      error: "Provide a valid filename",
+    });
+    return;
+  }
+  if (!mimeType) {
+    res.status(400).json({ error: "Upload a PDF, JPEG, or PNG file" });
+    return;
+  }
+  if (!isEvidenceCategory(categoryHeader)) {
+    res.status(400).json({
+      error: "Choose a valid evidence category: receipt, invoice, bank_statement, deliverable, agreement, or other",
+    });
+    return;
+  }
+  if (grantAwardId !== undefined && !Types.ObjectId.isValid(grantAwardId)) {
+    res.status(400).json({
+      error: "Choose a valid grant award",
     });
     return;
   }

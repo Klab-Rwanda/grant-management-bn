@@ -97,6 +97,9 @@ const remainingApiPaths: Record<string, unknown> = {
   "/api/institutions/mine": {
     get: documentedOperation("Institution Workspace", "List the signed-in user's active institution memberships", "200", [], undefined, true),
   },
+  "/api/startups/mine": {
+    get: documentedOperation("Startups", "List the signed-in user's active startup memberships", "200", [], undefined, true),
+  },
   "/api/platform/institutions/{institutionId}/invitations": {
     post: {
       tags: ["Platform"],
@@ -693,7 +696,7 @@ export const swaggerSpec: JsonObject = {
             "application/json": {
               schema: {
                 type: "object",
-                required: ["name", "legalName", "slug", "country"],
+                required: ["name", "legalName", "slug"],
                 properties: {
                   name: { type: "string", example: "Acme Labs" },
                   legalName: { type: "string", example: "Acme Labs Inc." },

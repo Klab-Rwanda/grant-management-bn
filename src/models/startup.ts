@@ -12,7 +12,7 @@ const startupSchema = new Schema(
       trim: true,
     },
     registrationNumber: { type: String, trim: true },
-    country: { type: String, required: true, trim: true },
+    country: { type: String, trim: true },
     sector: { type: String, trim: true },
     status: {
       type: String,

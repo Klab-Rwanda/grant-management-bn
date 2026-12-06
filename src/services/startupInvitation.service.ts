@@ -13,7 +13,13 @@ import { sendWorkspaceInvitationEmail } from "./email.service";
 export type StartupInviteRole = "finance_lead" | "operations_lead";
 type InstitutionInviteRole = (typeof INSTITUTION_ROLES)[number];
 type AcceptedWorkspace =
-  | { workspaceModel: "Startup"; startupId: string; role: StartupInviteRole }
+  | {
+      workspaceModel: "Startup";
+      startupId: string;
+      startupName: string;
+      startupSlug: string;
+      role: StartupInviteRole;
+    }
   | { workspaceModel: "Institution"; institutionId: string; role: InstitutionInviteRole };
 
 export class InvitationServiceError extends Error {
@@ -156,10 +162,13 @@ export async function acceptWorkspaceInvitation(
         if (!isStartupInviteRole(invitation.role)) {
           throw new InvitationServiceError("Invalid startup invitation role", 400);
         }
-        if (!(await Startup.exists({
+        const startup = await Startup.findOne({
           _id: invitation.workspace,
           status: "active",
-        }).session(session))) {
+        })
+          .select("name slug")
+          .session(session);
+        if (!startup) {
           throw new InvitationServiceError("Startup is unavailable", 409);
         }
         const existingMembership = await StartupMembership.findOne({
@@ -186,6 +195,8 @@ export async function acceptWorkspaceInvitation(
         accepted = {
           workspaceModel: "Startup",
           startupId: invitation.workspace.toString(),
+          startupName: startup.name,
+          startupSlug: startup.slug,
           role: invitation.role,
         };
       } else if (invitation.workspaceModel === "Institution") {

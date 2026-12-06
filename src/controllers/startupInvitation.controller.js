@@ -37,14 +37,13 @@ export const createInvitation = async (req, res, next) => {
             email: body.email,
             role: body.role,
         });
+        res.set("Cache-Control", "no-store");
         res.status(201).json({
             id: invitation.id,
             email: invitation.email,
             role: invitation.role,
             expiresAt: invitation.expiresAt,
-            ...(process.env.NODE_ENV === "production"
-                ? {}
-                : { inviteToken: invitation.inviteToken }),
+            inviteToken: invitation.inviteToken,
         });
     }
     catch (error) {

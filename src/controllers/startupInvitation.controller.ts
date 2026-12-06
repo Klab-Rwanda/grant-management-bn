@@ -55,15 +55,14 @@ export const createInvitation: RequestHandler = async (req, res, next) => {
       appOrigin: req.get("origin"),
     });
 
+    res.set("Cache-Control", "no-store");
     res.status(201).json({
       id: invitation.id,
       email: invitation.email,
       role: invitation.role,
       expiresAt: invitation.expiresAt,
       emailDelivery: invitation.emailDelivery,
-      ...(process.env.NODE_ENV === "production"
-        ? {}
-        : { inviteToken: invitation.inviteToken }),
+      inviteToken: invitation.inviteToken,
     });
   } catch (error) {
     sendError(error, res, next);

@@ -3,6 +3,9 @@ import { AuditEvent } from "../models/auditEvent";
 import { Institution } from "../models/institution";
 import { GrantProgram } from "../models/grantProgram";
 import { Startup } from "../models/startup";
+import { InstitutionMembership } from "../models/institutionMembers";
+import { User } from "../models/user";
+import type { InstitutionRole } from "../models/roles";
 
 type InstitutionInput = {
   name: string;
@@ -154,6 +157,106 @@ export async function updateInstitutionStatus(
 
   return result;
 }
+
+export async function addInstitutionMember(input: {
+  institutionId: string;
+  userId: string;
+  role: InstitutionRole;
+  addedBy: string;
+}) {
+  const session = await mongoose.startSession();
+
+  let result:
+    | {
+        id: string;
+        institutionId: string;
+        userId: string;
+        role: InstitutionRole;
+        status: string;
+      }
+    | undefined;
+
+  try {
+    await session.withTransaction(async () => {
+      const institution = await Institution.findById(input.institutionId)
+        .select("_id")
+        .session(session);
+
+      if (!institution) {
+        throw new PlatformServiceError("Institution not found", 404);
+      }
+
+      const user = await User.findOne({
+        _id: input.userId,
+        status: "active",
+      })
+        .select("_id")
+        .session(session);
+
+      if (!user) {
+        throw new PlatformServiceError("Active user not found", 404);
+      }
+
+      const [membership] = await InstitutionMembership.create(
+        [
+          {
+            institution: institution._id,
+            user: user._id,
+            role: input.role,
+            status: "active",
+            invitedBy: input.addedBy,
+          },
+        ],
+        { session },
+      );
+
+      await AuditEvent.create(
+        [
+          {
+            scopeType: "platform",
+            actor: input.addedBy,
+            action: "institution.member_added",
+            entityType: "InstitutionMembership",
+            entityId: membership._id,
+            metadata: {
+              institutionId: institution._id.toString(),
+              userId: user._id.toString(),
+              role: input.role,
+            },
+          },
+        ],
+        { session },
+      );
+
+      result = {
+        id: membership._id.toString(),
+        institutionId: institution._id.toString(),
+        userId: user._id.toString(),
+        role: input.role,
+        status: membership.status,
+      };
+    });
+  } catch (error) {
+    if (isDuplicateKeyError(error)) {
+      throw new PlatformServiceError(
+        "This user is already a member of the institution",
+        409,
+      );
+    }
+
+    throw error;
+  } finally {
+    await session.endSession();
+  }
+
+  if (!result) {
+    throw new Error("Institution membership creation did not complete");
+  }
+
+  return result;
+}
+
+
 type StatusCount = {
   _id: string;
   count: number;

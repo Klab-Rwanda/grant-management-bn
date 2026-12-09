@@ -1,9 +1,16 @@
 import type { NextFunction, RequestHandler, Response } from "express";
 import mongoose from "mongoose";
 import {
-  PlatformServiceError,getPlatformAnalyticsSummary,
-  provisionInstitution as provisionInstitutionService,updateInstitutionStatus as updateInstitutionStatusService,
+  addInstitutionMember as addInstitutionMemberService,
+  PlatformServiceError,
+  getPlatformAnalyticsSummary,
+  provisionInstitution as provisionInstitutionService,
+  updateInstitutionStatus as updateInstitutionStatusService,
 } from "../services/platform.service";
+import {
+  INSTITUTION_ROLES,
+  type InstitutionRole,
+} from "../models/roles";
 import { Institution } from "../models/institution";
 import { AuditEvent } from "../models/auditEvent";
 
@@ -21,6 +28,12 @@ export const getPlatformHealth: RequestHandler = (_req, res) => {
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isInstitutionRole(value: unknown): value is InstitutionRole {
+  return (
+    typeof value === "string" &&
+    (INSTITUTION_ROLES as readonly string[]).includes(value)
+  );
 }
 
 function handlePlatformError(
@@ -202,5 +215,47 @@ export const listPlatformAuditEvents: RequestHandler = async (
     });
   } catch (error) {
     next(error);
+  }
+};
+
+export const addInstitutionMembership: RequestHandler = async (
+  req,
+  res,
+  next,
+) => {
+  const institutionId = req.params.institutionId;
+  const actorId = req.auth?.userId;
+  const body: unknown = req.body;
+
+  if (!actorId) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+
+  if (
+    !institutionId ||
+    !mongoose.Types.ObjectId.isValid(institutionId) ||
+    !isObject(body) ||
+    typeof body.userId !== "string" ||
+    !mongoose.Types.ObjectId.isValid(body.userId) ||
+    !isInstitutionRole(body.role)
+  ) {
+    res.status(400).json({
+      error: "Provide valid institution ID, user ID, and institution role",
+    });
+    return;
+  }
+
+  try {
+    const membership = await addInstitutionMemberService({
+      institutionId,
+      userId: body.userId,
+      role: body.role,
+      addedBy: actorId,
+    });
+
+    res.status(201).json({ membership });
+  } catch (error) {
+    handlePlatformError(error, res, next);
   }
 };

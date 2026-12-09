@@ -1,4 +1,4 @@
-import { model, models, Schema } from "mongoose";
+import { model, models, Schema, Types } from "mongoose";
 
 const disbursementSchema = new Schema(
   {
@@ -17,10 +17,23 @@ const disbursementSchema = new Schema(
       ref: "TrancheSubmission",
       required: true,
     },
-    signoff: {
+        tranche: {
       type: Schema.Types.ObjectId,
-      ref: "DisbursementSignoff",
+      ref: "Tranche",
       required: true,
+    },
+    proofEvidence: {
+      type: Schema.Types.ObjectId,
+      ref: "Evidence",
+    },
+    reconciledAt: Date,
+       signoffs: {
+      type: [{ type: Schema.Types.ObjectId, ref: "DisbursementSignoff" }],
+      required: true,
+      validate: {
+        validator: (signoffs: Types.ObjectId[]) => signoffs.length >= 2,
+        message: "At least two committee sign-offs are required",
+      },
     },
     amountMinor: {
       type: Number,
@@ -35,9 +48,9 @@ const disbursementSchema = new Schema(
       match: /^[A-Z]{3}$/,
     },
     paymentReference: { type: String, required: true, trim: true },
-    status: {
+        status: {
       type: String,
-      enum: ["paid"],
+      enum: ["paid", "reconciled"],
       default: "paid",
       required: true,
     },

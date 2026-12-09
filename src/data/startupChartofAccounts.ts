@@ -1,0 +1,15 @@
+export const STARTUP_CHART_OF_ACCOUNTS = [
+  { code: "1000", name: "Cash and Bank", accountType: "asset" },
+  { code: "1100", name: "Accounts Receivable", accountType: "asset" },
+  { code: "1500", name: "Equipment", accountType: "asset" },
+  { code: "2000", name: "Accounts Payable", accountType: "liability" },
+  { code: "2100", name: "Taxes Payable", accountType: "liability" },
+  { code: "3000", name: "Founder Capital", accountType: "equity" },
+  { code: "4000", name: "Grant Income", accountType: "income" },
+  { code: "4100", name: "Other Income", accountType: "income" },
+  { code: "5000", name: "Salaries and Contractors", accountType: "expense" },
+  { code: "5100", name: "Cloud and Software", accountType: "expense" },
+  { code: "5200", name: "Research and Development", accountType: "expense" },
+  { code: "5300", name: "Marketing", accountType: "expense" },
+  { code: "5400", name: "Travel", accountType: "expense" },
+] as const;

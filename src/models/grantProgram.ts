@@ -1,5 +1,13 @@
 import { model, models, Schema } from "mongoose";
 
+const expenseCategoryRuleSchema = new Schema(
+  {
+    category: { type: String, required: true, trim: true },
+    maxPercent: { type: Number, required: true, min: 0, max: 100 },
+  },
+  { _id: false },
+);
+
 const grantProgramSchema = new Schema(
   {
     institution: {
@@ -7,14 +15,13 @@ const grantProgramSchema = new Schema(
       ref: "Institution",
       required: true,
     },
-    fund: { type: Schema.Types.ObjectId, ref: "Fund", required: true },
     code: { type: String, required: true, uppercase: true, trim: true },
     name: { type: String, required: true, trim: true },
     description: { type: String, trim: true },
     budgetMinor: {
       type: Number,
       required: true,
-      min: 0,
+      min: 1,
       validate: Number.isSafeInteger,
     },
     currency: {
@@ -23,8 +30,24 @@ const grantProgramSchema = new Schema(
       uppercase: true,
       match: /^[A-Z]{3}$/,
     },
-    applicationOpensAt: Date,
-    applicationClosesAt: Date,
+    eligibleExpenseCategories: {
+      type: [expenseCategoryRuleSchema],
+      required: true,
+      validate: {
+        validator: (rules: { maxPercent: number }[]) =>
+          rules.length > 0 &&
+          rules.reduce((total, rule) => total + rule.maxPercent, 0) <= 100,
+        message: "Expense category limits must total no more than 100%",
+      },
+    },
+    allowedVariancePercent: {
+      type: Number,
+      required: true,
+      min: 0,
+      max: 100,
+    },
+    applicationOpensAt: { type: Date, required: true },
+    applicationClosesAt: { type: Date, required: true },
     status: {
       type: String,
       enum: ["draft", "open", "closed", "archived"],

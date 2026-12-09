@@ -18,7 +18,7 @@ const trancheSchema = new Schema(
     plannedDate: Date,
     status: {
       type: String,
-      enum: ["scheduled", "open", "completed", "cancelled"],
+      enum: ["scheduled", "locked", "open", "completed", "cancelled"],
       default: "scheduled",
       required: true,
     },

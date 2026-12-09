@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  addInstitutionMembership,
   getPlatformAnalytics,
   getPlatformHealth,
   listInstitutions,
@@ -13,6 +14,10 @@ import { authenticatePlatformAdmin } from "../middlewares/platformAuthorization.
 const router = Router();
 
 router.use(authenticatePlatformAdmin);
+router.post(
+  "/institutions/:institutionId/memberships",
+  addInstitutionMembership,
+);
 router.get("/health", getPlatformHealth);
 router.post("/institutions", provisionInstitution);
 router.get("/institutions", listInstitutions);

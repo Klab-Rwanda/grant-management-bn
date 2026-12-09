@@ -1,4 +1,5 @@
 import "express";
+import type { InstitutionRole } from "../models/roles";
 
 declare global {
   namespace Express {
@@ -9,6 +10,10 @@ declare global {
       startupAccess?: {
         startupId: string;
         role: string;
+      };
+      institutionAccess?: {
+        institutionId: string;
+        role: InstitutionRole;
       };
     }
   }

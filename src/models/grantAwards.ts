@@ -30,6 +30,8 @@ const grantAwardSchema = new Schema(
       default: "offered",
       required: true,
     },
+    acceptedAt: Date,
+    acceptedBy: { type: Schema.Types.ObjectId, ref: "User" },
     startDate: Date,
     endDate: Date,
     createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
